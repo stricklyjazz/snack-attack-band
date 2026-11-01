@@ -33,10 +33,12 @@ export class StageScene extends Scene {
       })
       .setOrigin(0.5)
 
-    this.progressText = this.add.text(20, 20, '', {
-      fontSize: '28px',
-      color: '#ffd166',
-    })
+          this.progressText = this.add
+      .text(400, 540, '', {
+        fontSize: '32px',
+        color: '#ffd166',
+      })
+      .setOrigin(0.5)
 
     this.letterText = this.add
       .text(LETTER_X, 150, '', {
