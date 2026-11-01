@@ -1,18 +1,19 @@
 import { GameObjects, Scene, Tweens } from 'phaser'
+import { Lesson } from './lesson'
 
-// The letters we practice first: the "home row"
-const LETTERS = ['f', 'j', 'd', 'k', 's', 'l', 'a']
 const CREATURE_Y = 370
 const LETTER_X = 400
 
 export class StageScene extends Scene {
   private creature!: GameObjects.Container
   private letterText!: GameObjects.Text
-  private scoreText!: GameObjects.Text
+  private progressText!: GameObjects.Text
   private messageText!: GameObjects.Text
+  private overlay!: GameObjects.Container
+  private overlayStars!: GameObjects.Text
+  private overlaySummary!: GameObjects.Text
   private bounceTween?: Tweens.Tween
-  private currentLetter = 'f'
-  private score = 0
+  private lesson = new Lesson()
 
   constructor() {
     super('StageScene')
@@ -32,23 +33,21 @@ export class StageScene extends Scene {
       })
       .setOrigin(0.5)
 
-    this.scoreText = this.add.text(20, 20, 'Stars: 0', {
+    this.progressText = this.add.text(20, 20, '', {
       fontSize: '28px',
       color: '#ffd166',
     })
 
-    // The big letter to type
     this.letterText = this.add
-      .text(LETTER_X, 150, this.currentLetter.toUpperCase(), {
+      .text(LETTER_X, 150, '', {
         fontSize: '120px',
         fontStyle: 'bold',
         color: '#ffd166',
       })
       .setOrigin(0.5)
 
-    // Friendly feedback message under the letter
     this.messageText = this.add
-      .text(400, 235, 'Press the letter on your keyboard!', {
+      .text(400, 235, '', {
         fontSize: '26px',
         color: '#ffffff',
       })
@@ -66,26 +65,40 @@ export class StageScene extends Scene {
       ease: 'Sine.easeInOut',
     })
 
-    // Listen for key presses
+    this.createOverlay()
+    this.startLesson()
+
     this.input.keyboard?.on('keydown', this.handleKey, this)
   }
 
+  private startLesson() {
+    this.lesson = new Lesson()
+    this.overlay.setVisible(false)
+    this.letterText.setText(this.lesson.currentLetter.toUpperCase())
+    this.messageText.setText('Press the letter on your keyboard!')
+    this.updateProgress()
+  }
+
+  private updateProgress() {
+    this.progressText.setText(
+      `Letters: ${this.lesson.correctCount} / ${this.lesson.total}`,
+    )
+  }
+
   private handleKey(event: KeyboardEvent) {
-    // Ignore keys like Shift, Enter, or Space (their names are longer than 1 character)
-    if (event.key.length !== 1) return
-
-    const pressed = event.key.toLowerCase()
-
-    if (pressed === this.currentLetter) {
-      this.onCorrect()
-    } else {
-      this.onWrong()
+    // While the "Lesson complete!" screen is showing, Enter starts a new lesson
+    if (this.overlay.visible) {
+      if (event.key === 'Enter') this.startLesson()
+      return
     }
+
+    const result = this.lesson.press(event.key)
+    if (result === 'correct') this.onCorrect()
+    else if (result === 'wrong') this.onWrong()
   }
 
   private onCorrect() {
-    this.score += 1
-    this.scoreText.setText(`Stars: ${this.score}`)
+    this.updateProgress()
     this.messageText.setText('Great job!')
 
     // Creature jumps
@@ -99,12 +112,17 @@ export class StageScene extends Scene {
       ease: 'Quad.easeOut',
     })
 
-    this.showNextLetter()
+    if (this.lesson.isComplete) {
+      // Short pause so the last jump can be seen
+      this.time.delayedCall(500, () => this.finishLesson())
+    } else {
+      this.letterText.setText(this.lesson.currentLetter.toUpperCase())
+    }
   }
 
   private onWrong() {
     this.messageText.setText(
-      `Try again! Find the ${this.currentLetter.toUpperCase()} key.`,
+      `Try again! Find the ${this.lesson.currentLetter.toUpperCase()} key.`,
     )
 
     // Gentle shake of the letter
@@ -120,14 +138,58 @@ export class StageScene extends Scene {
     })
   }
 
-  private showNextLetter() {
-    // Pick a random letter that is different from the current one
-    let next = this.currentLetter
-    while (next === this.currentLetter) {
-      next = LETTERS[Math.floor(Math.random() * LETTERS.length)]
-    }
-    this.currentLetter = next
-    this.letterText.setText(next.toUpperCase())
+  private finishLesson() {
+    const stars = this.lesson.stars
+    this.overlayStars.setText('★'.repeat(stars) + '☆'.repeat(3 - stars))
+    this.overlaySummary.setText(
+      `Letters typed: ${this.lesson.total}   Wrong keys: ${this.lesson.mistakeCount}`,
+    )
+    this.overlay.setVisible(true)
+  }
+
+  private createOverlay() {
+    const dim = this.add.rectangle(400, 300, 800, 600, 0x000000, 0.8)
+
+    const title = this.add
+      .text(400, 170, 'Lesson complete!', {
+        fontSize: '56px',
+        fontStyle: 'bold',
+        color: '#ffffff',
+      })
+      .setOrigin(0.5)
+
+    this.overlayStars = this.add
+      .text(400, 260, '', { fontSize: '72px', color: '#ffd166' })
+      .setOrigin(0.5)
+
+    this.overlaySummary = this.add
+      .text(400, 340, '', { fontSize: '26px', color: '#ffffff' })
+      .setOrigin(0.5)
+
+    const button = this.add
+      .rectangle(400, 440, 260, 70, 0xff9f1c)
+      .setInteractive({ useHandCursor: true })
+    button.on('pointerdown', () => this.startLesson())
+
+    const buttonLabel = this.add
+      .text(400, 440, 'Play again', {
+        fontSize: '32px',
+        fontStyle: 'bold',
+        color: '#2b1b4d',
+      })
+      .setOrigin(0.5)
+
+    this.overlay = this.add
+      .container(0, 0, [
+        dim,
+        title,
+        this.overlayStars,
+        this.overlaySummary,
+        button,
+        buttonLabel,
+      ])
+      .setDepth(10)
+      .setVisible(false)
   }
 
   private createCreature(x: number, y: number) {
