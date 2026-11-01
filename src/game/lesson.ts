@@ -52,7 +52,7 @@ export class Lesson {
 
   press(key: string): PressResult {
     // Ignore finished lessons and keys like Shift, Enter, or Space
-    if (this.isComplete || key.length !== 1) return 'ignored'
+          if (this.isComplete || key.length !== 1 || key === ' ') return 'ignored'
 
     if (key.toLowerCase() === this.currentLetter) {
       this.correctCount += 1
