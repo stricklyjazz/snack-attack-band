@@ -1,11 +1,12 @@
 import { GameObjects, Scene, Tweens } from 'phaser'
+import { createCookie, preloadCookie, type Creature } from './creatures'
 import { Lesson } from './lesson'
 
 const CREATURE_Y = 370
 const LETTER_X = 400
 
 export class StageScene extends Scene {
-  private creature!: GameObjects.Container
+    private creature!: Creature
   private letterText!: GameObjects.Text
   private progressText!: GameObjects.Text
   private messageText!: GameObjects.Text
@@ -17,6 +18,10 @@ export class StageScene extends Scene {
 
   constructor() {
     super('StageScene')
+  }
+  
+  preload() {
+    preloadCookie(this)
   }
 
   create() {
@@ -55,11 +60,11 @@ export class StageScene extends Scene {
       })
       .setOrigin(0.5)
 
-    this.creature = this.createCreature(400, CREATURE_Y)
+        this.creature = createCookie(this, 400, CREATURE_Y)
 
     // Idle wiggle: tilt left and right forever
     this.tweens.add({
-      targets: this.creature,
+      targets: this.creature.body,
       angle: { from: -6, to: 6 },
       duration: 600,
       yoyo: true,
@@ -105,15 +110,16 @@ export class StageScene extends Scene {
 
     // Creature jumps
     this.bounceTween?.stop()
-    this.creature.setY(CREATURE_Y)
+    this.creature.body.setY(CREATURE_Y)
     this.bounceTween = this.tweens.add({
-      targets: this.creature,
+      targets: this.creature.body,
       y: CREATURE_Y - 60,
       duration: 150,
       yoyo: true,
       ease: 'Quad.easeOut',
     })
 
+        this.creature.sing()
     if (this.lesson.isComplete) {
       // Short pause so the last jump can be seen
       this.time.delayedCall(500, () => this.finishLesson())
@@ -192,23 +198,5 @@ export class StageScene extends Scene {
       ])
       .setDepth(10)
       .setVisible(false)
-  }
-
-  private createCreature(x: number, y: number) {
-    const body = this.add.ellipse(0, 0, 160, 180, 0xff9f1c)
-    const leftEye = this.add.circle(-30, -25, 14, 0xffffff)
-    const rightEye = this.add.circle(30, -25, 14, 0xffffff)
-    const leftPupil = this.add.circle(-30, -25, 6, 0x000000)
-    const rightPupil = this.add.circle(30, -25, 6, 0x000000)
-    const mouth = this.add.ellipse(0, 30, 50, 36, 0x7a1f1f)
-
-    return this.add.container(x, y, [
-      body,
-      leftEye,
-      rightEye,
-      leftPupil,
-      rightPupil,
-      mouth,
-    ])
   }
 }
