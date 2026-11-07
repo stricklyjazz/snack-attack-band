@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { AUTO, Game, Scale } from 'phaser'
 import { StageScene } from './StageScene'
+import TitleScene from './TitleScene'
 
 export function GameCanvas() {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -11,9 +12,11 @@ export function GameCanvas() {
     const game = new Game({
       type: AUTO,
       parent: containerRef.current,
-      width: 800,
-      height: 600,
-      scene: [StageScene],
+      // Same size as the mockups. Scale.FIT shrinks it to fit the window.
+      width: 1920,
+      height: 1080,
+      // The first scene in this list is the one that shows first.
+      scene: [TitleScene, StageScene],
       scale: {
         mode: Scale.FIT,
         autoCenter: Scale.CENTER_BOTH,
