@@ -6,9 +6,10 @@ import { LESSONS, makeSong, type Lesson } from './newKeys';
  * Snack Attack Band - the level (gameplay) screen.
  *
  * PIECE 2 of 3: typing!
- * - A song is 10 letters. The letter to type is in the big yellow circle,
- *   and the same key glows on the DJ keyboard.
- * - Right key: sparkles, Chip sings, a music note turns gold, next letter.
+ * - A song is 10 letters. The letter to type is in the big yellow star,
+ *   and only that key glows on the DJ keyboard (all others stay dim).
+ * - Right key: the star does a little spin-bounce, sparkles, Chip sings,
+ *   a music note turns gold, next letter.
  * - Wrong key: nothing bad happens (no sound, no penalty). It just waits.
  * - Stars fill in as the song goes: 1 star at 4 notes, 2 at 7, 3 at 10.
  * Piece 3 will add the music and the "Song complete" screen.
@@ -98,7 +99,6 @@ export default class LessonScene extends Phaser.Scene {
 
     this.addChip(root);
     this.keyboard = new DJKeyboard(this, root);
-    this.keyboard.setLessonKeys(this.lesson.keys);
     this.addStars(root);
     this.addNotes(root);
     this.addLevelLabel(root);
@@ -128,12 +128,13 @@ export default class LessonScene extends Phaser.Scene {
   private correct() {
     this.changing = true;
     this.position++;
+    this.starHop();
     this.burstSparkles(1300, 250);
     this.chipSings();
     this.setProgress(this.position, true);
     this.setStars(STAR_AT.filter((n) => this.position >= n).length);
 
-    // Pop the circle, then show the next letter
+    // Pop the letter, then show the next one
     this.tweens.add({
       targets: this.targetLetter,
       scale: 1.35,
@@ -157,8 +158,8 @@ export default class LessonScene extends Phaser.Scene {
   private songDone() {
     this.finished = true;
     this.keyboard.setTarget(null);
-    this.targetLetter.setText('★').setScale(0.4).setAlpha(1);
-    this.tweens.add({ targets: this.targetLetter, scale: 1, duration: 300, ease: 'Back.easeOut' });
+    this.targetLetter.setText('');
+    this.tweens.add({ targets: this.target, angle: 360, duration: 700, ease: 'Cubic.easeOut' });
     this.prompt.setText('Great job! Press Enter to play again');
     this.chip.setTexture('chip_cheer');
     this.chipSinging = true; // stop blinking while cheering
@@ -301,20 +302,24 @@ export default class LessonScene extends Phaser.Scene {
 
   private addTarget(root: Phaser.GameObjects.Container) {
     this.target = this.add.container(1300, 250);
-    const g = this.add.graphics();
-    g.fillStyle(YELLOW, 1);
-    g.fillCircle(0, 0, 155);
-    g.lineStyle(7, 0xffffff, 1);
-    g.strokeCircle(0, 0, 128);
+
+    // Big yellow star (no outline) with a soft glow behind it
+    const glow = this.add.graphics();
+    glow.fillStyle(YELLOW, 0.18);
+    glow.fillPoints(this.starPoints(205, 120), true);
+    const star = this.add.graphics();
+    star.fillStyle(YELLOW, 1);
+    star.fillPoints(this.starPoints(180, 100), true);
+
     this.targetLetter = this.add
-      .text(0, 6, '', { fontFamily: FONT, fontSize: '210px', fontStyle: '700', color: NAVY_TEXT })
+      .text(0, 14, '', { fontFamily: FONT, fontSize: '150px', fontStyle: '700', color: NAVY_TEXT })
       .setOrigin(0.5);
-    this.target.add([g, this.targetLetter]);
+    this.target.add([glow, star, this.targetLetter]);
     root.add(this.target);
-    this.tweens.add({ targets: this.target, scale: 1.04, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    this.tweens.add({ targets: glow, alpha: { from: 0.5, to: 1 }, duration: 800, yoyo: true, repeat: -1 });
 
     this.prompt = this.add
-      .text(1300, 425, 'Press the glowing key!', {
+      .text(1300, 455, 'Type the glowing key!', {
         fontFamily: FONT,
         fontSize: '38px',
         fontStyle: '700',
@@ -324,6 +329,28 @@ export default class LessonScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
     root.add(this.prompt);
+  }
+
+  /** Points of a 5-pointed star centered on 0,0 (a bit chubby so a letter fits). */
+  private starPoints(outer: number, inner: number) {
+    const pts: Phaser.Math.Vector2[] = [];
+    for (let k = 0; k < 10; k++) {
+      const r = k % 2 === 0 ? outer : inner;
+      const a = -Math.PI / 2 + (k * Math.PI) / 5;
+      pts.push(new Phaser.Math.Vector2(Math.cos(a) * r, Math.sin(a) * r));
+    }
+    return pts;
+  }
+
+  /** The star's small motion on a correct key: a quick spin and bounce. */
+  private starHop() {
+    this.tweens.add({
+      targets: this.target,
+      angle: { from: -12, to: 0 },
+      scale: { from: 1.15, to: 1 },
+      duration: 260,
+      ease: 'Back.easeOut',
+    });
   }
 
   private addPauseButton(root: Phaser.GameObjects.Container) {

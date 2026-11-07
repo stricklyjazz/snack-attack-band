@@ -5,9 +5,10 @@ import Phaser from 'phaser';
  * gameplay screen). It's its own file so other screens can reuse it later.
  *
  *   const kb = new DJKeyboard(this, root);   // root = the 1920x1080 container
- *   kb.setLessonKeys(['F', 'J']);            // yellow frames on this lesson's keys
+ *   kb.setTarget('F');                       // only this key glows yellow ("press me!")
  *   kb.press('F');                           // flash a key (when it's typed)
- *   kb.setTarget('F');                       // pulsing white ring = "press me!"
+ *
+ * All other keys stay dim, as designed.
  */
 
 const FONT = 'Poppins, "Arial Rounded MT Bold", Arial, sans-serif';
@@ -48,6 +49,7 @@ export default class DJKeyboard {
   private keys: Record<string, KeyParts> = {};
   private ring: Phaser.GameObjects.Graphics;
   private ringTween?: Phaser.Tweens.Tween;
+  private target: string | null = null;
 
   constructor(scene: Phaser.Scene, root: Phaser.GameObjects.Container) {
     this.scene = scene;
@@ -72,15 +74,15 @@ export default class DJKeyboard {
     space.strokeRoundedRect(SPACE.x - SPACE.w / 2, SPACE.y - SPACE.h / 2, SPACE.w, SPACE.h, 12);
     root.add(space);
 
-    // The pulsing white "press me" ring (moved onto the target key)
+    // Soft pulsing yellow glow behind the target key
     this.ring = scene.add.graphics();
-    const r = KEY / 2 + 16;
-    this.ring.fillStyle(0xffffff, 0.18);
-    this.ring.fillRoundedRect(-r - 6, -r - 6, (r + 6) * 2, (r + 6) * 2, 26);
-    this.ring.lineStyle(6, 0xffffff, 1);
-    this.ring.strokeRoundedRect(-r, -r, r * 2, r * 2, 22);
+    for (let r = KEY / 2 + 26; r > KEY / 2; r -= 5) {
+      this.ring.fillStyle(YELLOW, 0.12);
+      this.ring.fillRoundedRect(-r, -r, r * 2, r * 2, 22);
+    }
     this.ring.setVisible(false);
-    root.add(this.ring);
+    // put the glow underneath all the keys
+    root.addAt(this.ring, root.getIndex(panel) + 1);
   }
 
   private makeKey(root: Phaser.GameObjects.Container, k: string, x: number, y: number) {
@@ -130,19 +132,27 @@ export default class DJKeyboard {
     }
   }
 
-  /** Show the pulsing ring on one key (or pass null to hide it). */
+  /** Make one key glow yellow (or pass null so no key glows). */
   setTarget(k: string | null) {
     this.ringTween?.stop();
-    const p = k ? this.keys[k.toUpperCase()] : undefined;
-    if (!p) {
+    if (this.target) {
+      this.keys[this.target].lesson = false;
+      this.drawKey(this.target, false);
+    }
+    const key = k ? k.toUpperCase() : null;
+    const p = key ? this.keys[key] : undefined;
+    this.target = p && key ? key : null;
+    if (!p || !key) {
       this.ring.setVisible(false);
       return;
     }
+    p.lesson = true;
+    this.drawKey(key, false);
     this.ring.setPosition(p.box.x, p.box.y).setScale(1).setAlpha(1).setVisible(true);
     this.ringTween = this.scene.tweens.add({
       targets: this.ring,
-      scale: 1.12,
-      alpha: 0.55,
+      scale: 1.15,
+      alpha: 0.5,
       duration: 450,
       yoyo: true,
       repeat: -1,
