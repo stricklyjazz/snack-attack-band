@@ -1,0 +1,167 @@
+import Phaser from 'phaser';
+
+/*
+ * Snack Attack Band - the DJ-style on-screen keyboard (bottom right of the
+ * gameplay screen). It's its own file so other screens can reuse it later.
+ *
+ *   const kb = new DJKeyboard(this, root);   // root = the 1920x1080 container
+ *   kb.setLessonKeys(['F', 'J']);            // yellow frames on this lesson's keys
+ *   kb.press('F');                           // flash a key (when it's typed)
+ *   kb.setTarget('F');                       // pulsing white ring = "press me!"
+ */
+
+const FONT = 'Poppins, "Arial Rounded MT Bold", Arial, sans-serif';
+
+// Colors picked from the mockup
+const PANEL = 0x12082d;
+const KEY_FILL = 0x462882;
+const KEY_BORDER = 0x966edc;
+const KEY_TEXT = '#c8b9f0';
+const KEY_PRESSED = 0x8a5ce0;
+const YELLOW = 0xffd633;
+const NAVY_TEXT = '#3c145a';
+
+// Panel and key layout (mockup pixels)
+const PANEL_X = 1015;
+const PANEL_Y = 612;
+const PANEL_W = 853;
+const PANEL_H = 416;
+const KEY = 70; // key size
+const STEP = 80; // distance between keys
+const ROWS = [
+  { keys: 'QWERTYUIOP', x: 1080, y: 680 },
+  { keys: 'ASDFGHJKL', x: 1138, y: 768 },
+  { keys: 'ZXCVBNM', x: 1236, y: 856 },
+];
+const SPACE = { x: 1441, y: 939, w: 458, h: 54 };
+
+type KeyParts = {
+  box: Phaser.GameObjects.Container;
+  face: Phaser.GameObjects.Graphics;
+  frame: Phaser.GameObjects.Graphics;
+  label: Phaser.GameObjects.Text;
+  lesson: boolean;
+};
+
+export default class DJKeyboard {
+  private scene: Phaser.Scene;
+  private keys: Record<string, KeyParts> = {};
+  private ring: Phaser.GameObjects.Graphics;
+  private ringTween?: Phaser.Tweens.Tween;
+
+  constructor(scene: Phaser.Scene, root: Phaser.GameObjects.Container) {
+    this.scene = scene;
+
+    // Dark panel with a white border
+    const panel = scene.add.graphics();
+    panel.fillStyle(PANEL, 1);
+    panel.fillRoundedRect(PANEL_X, PANEL_Y, PANEL_W, PANEL_H, 40);
+    panel.lineStyle(4, 0xffffff, 1);
+    panel.strokeRoundedRect(PANEL_X, PANEL_Y, PANEL_W, PANEL_H, 40);
+    root.add(panel);
+
+    for (const row of ROWS) {
+      row.keys.split('').forEach((k, i) => this.makeKey(root, k, row.x + i * STEP, row.y));
+    }
+
+    // Space bar
+    const space = scene.add.graphics();
+    space.fillStyle(KEY_FILL, 1);
+    space.fillRoundedRect(SPACE.x - SPACE.w / 2, SPACE.y - SPACE.h / 2, SPACE.w, SPACE.h, 12);
+    space.lineStyle(3, KEY_BORDER, 1);
+    space.strokeRoundedRect(SPACE.x - SPACE.w / 2, SPACE.y - SPACE.h / 2, SPACE.w, SPACE.h, 12);
+    root.add(space);
+
+    // The pulsing white "press me" ring (moved onto the target key)
+    this.ring = scene.add.graphics();
+    const r = KEY / 2 + 16;
+    this.ring.fillStyle(0xffffff, 0.18);
+    this.ring.fillRoundedRect(-r - 6, -r - 6, (r + 6) * 2, (r + 6) * 2, 26);
+    this.ring.lineStyle(6, 0xffffff, 1);
+    this.ring.strokeRoundedRect(-r, -r, r * 2, r * 2, 22);
+    this.ring.setVisible(false);
+    root.add(this.ring);
+  }
+
+  private makeKey(root: Phaser.GameObjects.Container, k: string, x: number, y: number) {
+    const s = this.scene;
+    const box = s.add.container(x, y);
+    const frame = s.add.graphics(); // yellow frame for lesson keys (hidden until needed)
+    const face = s.add.graphics();
+    const label = s.add
+      .text(0, -1, k, { fontFamily: FONT, fontSize: '38px', fontStyle: '700', color: KEY_TEXT })
+      .setOrigin(0.5);
+    box.add([frame, face, label]);
+    root.add(box);
+    this.keys[k] = { box, face, frame, label, lesson: false };
+    this.drawKey(k, false);
+  }
+
+  private drawKey(k: string, pressed: boolean) {
+    const p = this.keys[k];
+    const h = KEY / 2;
+    p.face.clear();
+    p.frame.clear();
+    if (p.lesson) {
+      // Yellow glow frame around the key, then a yellow key with a white edge
+      p.frame.fillStyle(YELLOW, 0.35);
+      p.frame.fillRoundedRect(-h - 14, -h - 14, KEY + 28, KEY + 28, 22);
+      p.frame.fillStyle(0xffdc3c, 1);
+      p.frame.fillRoundedRect(-h - 8, -h - 8, KEY + 16, KEY + 16, 18);
+      p.face.fillStyle(pressed ? 0xfff3a6 : YELLOW, 1);
+      p.face.fillRoundedRect(-h, -h, KEY, KEY, 12);
+      p.face.lineStyle(4, 0xffffff, 1);
+      p.face.strokeRoundedRect(-h + 4, -h + 4, KEY - 8, KEY - 8, 10);
+      p.label.setColor(NAVY_TEXT);
+    } else {
+      p.face.fillStyle(pressed ? KEY_PRESSED : KEY_FILL, 1);
+      p.face.fillRoundedRect(-h, -h, KEY, KEY, 12);
+      p.face.lineStyle(3, KEY_BORDER, 1);
+      p.face.strokeRoundedRect(-h, -h, KEY, KEY, 12);
+      p.label.setColor(pressed ? '#ffffff' : KEY_TEXT);
+    }
+  }
+
+  /** Put yellow frames on this lesson's keys (e.g. ['F', 'J']). */
+  setLessonKeys(lessonKeys: string[]) {
+    for (const k of Object.keys(this.keys)) {
+      this.keys[k].lesson = lessonKeys.includes(k);
+      this.drawKey(k, false);
+    }
+  }
+
+  /** Show the pulsing ring on one key (or pass null to hide it). */
+  setTarget(k: string | null) {
+    this.ringTween?.stop();
+    const p = k ? this.keys[k.toUpperCase()] : undefined;
+    if (!p) {
+      this.ring.setVisible(false);
+      return;
+    }
+    this.ring.setPosition(p.box.x, p.box.y).setScale(1).setAlpha(1).setVisible(true);
+    this.ringTween = this.scene.tweens.add({
+      targets: this.ring,
+      scale: 1.12,
+      alpha: 0.55,
+      duration: 450,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut',
+    });
+  }
+
+  /** Flash a key as if it was pressed. */
+  press(k: string) {
+    const p = this.keys[k.toUpperCase()];
+    if (!p) return;
+    const key = k.toUpperCase();
+    this.drawKey(key, true);
+    this.scene.tweens.add({
+      targets: p.box,
+      scale: 0.88,
+      duration: 70,
+      yoyo: true,
+      onComplete: () => this.drawKey(key, false),
+    });
+  }
+}

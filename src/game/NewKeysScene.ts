@@ -363,8 +363,8 @@ export default class NewKeysScene extends Phaser.Scene {
     this.tweens.add({ targets: button, scale: 0.92, duration: 90, yoyo: true });
     this.cameras.main.fadeOut(300, 0, 0, 0);
     this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
-      // For now this goes to the old StageScene; the real Lesson level comes next.
-      this.scene.start('StageScene', { world: this.lesson.world, lesson: this.lesson.number });
+      // On to the level itself
+      this.scene.start('LessonScene', { lesson: this.lesson.number });
     });
   }
 }
