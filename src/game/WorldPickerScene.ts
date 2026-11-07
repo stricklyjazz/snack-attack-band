@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { LESSONS } from './newKeys';
 
 /*
  * Snack Attack Band - World picker ("CHOOSE YOUR STAGE")
@@ -373,8 +374,14 @@ export default class WorldPickerScene extends Phaser.Scene {
     if (button) {
       this.tweens.add({ targets: button, scale: 0.92, duration: 90, yoyo: true });
     }
-    // For now every world goes to your existing StageScene.
-    this.goTo('StageScene', { world: world.id });
+    // Show the "NEW KEYS!" intro for the first lesson in this world.
+    // (Grand Concert Hall has no new keys, so it goes straight to the stage.)
+    const firstLesson = LESSONS.find((l) => l.world === world.id);
+    if (firstLesson) {
+      this.goTo('NewKeysScene', { lesson: firstLesson.number });
+    } else {
+      this.goTo('StageScene', { world: world.id });
+    }
   }
 
   // ---------- Keyboard: arrows to choose, Enter to play, Esc to go back ----------

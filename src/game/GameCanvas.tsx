@@ -3,6 +3,7 @@ import { AUTO, Game, Scale } from 'phaser'
 import { StageScene } from './StageScene'
 import TitleScene from './TitleScene'
 import WorldPickerScene from './WorldPickerScene'
+import NewKeysScene from './NewKeysScene'
 
 export function GameCanvas() {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -17,7 +18,7 @@ export function GameCanvas() {
       width: 1920,
       height: 1080,
       // The first scene in this list is the one that shows first.
-      scene: [TitleScene, WorldPickerScene, StageScene],
+      scene: [TitleScene, WorldPickerScene, NewKeysScene, StageScene],
       scale: {
         mode: Scale.FIT,
         autoCenter: Scale.CENTER_BOTH,
