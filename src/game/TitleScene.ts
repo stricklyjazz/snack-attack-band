@@ -217,8 +217,8 @@ export default class TitleScene extends Phaser.Scene {
     button.on('pointerdown', () => this.pressPlay(button));
 
     // It's a typing game, so Enter or Space also presses PLAY
-    this.input.keyboard?.once('keydown-ENTER', () => this.pressPlay(button));
-    this.input.keyboard?.once('keydown-SPACE', () => this.pressPlay(button));
+    this.input.keyboard?.on('keydown-ENTER', () => this.pressPlay(button));
+    this.input.keyboard?.on('keydown-SPACE', () => this.pressPlay(button));
   }
 
   private pressPlay(button: Phaser.GameObjects.Container) {
@@ -233,18 +233,8 @@ export default class TitleScene extends Phaser.Scene {
       onComplete: () => {
         this.cameras.main.fadeOut(300, 0, 0, 0);
         this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
-          // For now, PLAY goes to the next scene in the game's list
-          // (your existing StageScene). Later it will go to the World picker.
-          const next = this.scene.manager
-            .getScenes(false)
-            .find((s) => s.scene.key !== this.scene.key);
-          if (next) {
-            this.scene.start(next.scene.key);
-          } else {
-            console.warn('PLAY pressed, but there is no other scene yet.');
-            this.cameras.main.fadeIn(300, 0, 0, 0);
-            this.starting = false;
-          }
+          // PLAY opens the World picker
+          this.scene.start('WorldPickerScene');
         });
       },
     });
