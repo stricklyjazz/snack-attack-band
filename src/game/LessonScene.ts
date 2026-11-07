@@ -12,7 +12,8 @@ import { LESSONS, makeSong, type Lesson } from './newKeys';
  *   a music note turns gold, next letter.
  * - Wrong key: nothing bad happens (no sound, no penalty). It just waits.
  * - Stars fill in as the song goes: 1 star at 4 notes, 2 at 7, 3 at 10.
- * Piece 3 will add the music and the "Song complete" screen.
+ * After the last note Chip cheers, then the "SONG COMPLETE!" screen opens.
+ * (Sound comes later, designed together with you.)
  *
  * Start it with:  this.scene.start('LessonScene', { lesson: 1 })
  */
@@ -160,13 +161,24 @@ export default class LessonScene extends Phaser.Scene {
     this.keyboard.setTarget(null);
     this.targetLetter.setText('');
     this.tweens.add({ targets: this.target, angle: 360, duration: 700, ease: 'Cubic.easeOut' });
-    this.prompt.setText('Great job! Press Enter to play again');
+    this.prompt.setText('You did it!');
     this.chip.setTexture('chip_cheer');
     this.chipSinging = true; // stop blinking while cheering
     this.burstSparkles(790, 600);
 
-    // TEMPORARY until piece 3 adds the "Song complete" screen
-    this.input.keyboard?.once('keydown-ENTER', () => this.scene.restart({ lesson: this.lesson.number }));
+    // After a short cheer, show the "SONG COMPLETE!" screen
+    this.time.delayedCall(1400, () => {
+      if (this.leaving) return;
+      this.leaving = true;
+      this.cameras.main.fadeOut(300, 0, 0, 0);
+      this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+        this.scene.start('SongCompleteScene', {
+          lesson: this.lesson.number,
+          stars: STAR_AT.filter((n) => this.position >= n).length,
+          notes: this.song.length,
+        });
+      });
+    });
   }
 
   // ===================== Effects =====================
@@ -197,6 +209,8 @@ export default class LessonScene extends Phaser.Scene {
     if (this.finished) return;
     this.chipSinging = true;
     this.chip.setTexture('chip_sing_open');
+    // little hop to the beat
+    this.tweens.add({ targets: this.chip, y: 1040 - 22, duration: 110, yoyo: true, ease: 'Sine.easeOut' });
     this.time.delayedCall(220, () => {
       if (this.finished) return; // keep cheering at the end
       this.chip.setTexture('chip_idle');

@@ -5,6 +5,7 @@ import TitleScene from './TitleScene'
 import WorldPickerScene from './WorldPickerScene'
 import NewKeysScene from './NewKeysScene'
 import LessonScene from './LessonScene'
+import SongCompleteScene from './SongCompleteScene'
 
 export function GameCanvas() {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -19,7 +20,7 @@ export function GameCanvas() {
       width: 1920,
       height: 1080,
       // The first scene in this list is the one that shows first.
-      scene: [TitleScene, WorldPickerScene, NewKeysScene, LessonScene, StageScene],
+      scene: [TitleScene, WorldPickerScene, NewKeysScene, LessonScene, SongCompleteScene, StageScene],
       scale: {
         mode: Scale.FIT,
         autoCenter: Scale.CENTER_BOTH,
