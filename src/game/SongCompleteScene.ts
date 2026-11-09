@@ -1,15 +1,20 @@
 import Phaser from 'phaser';
-import { LESSONS, type Lesson } from './newKeys';
+import { COURSE, SONGS_PER_STEP, lessonByNumber, stepKeys, type Step } from './newKeys';
 
 /*
  * Snack Attack Band - "SONG COMPLETE!" screen (silent for now).
  *
- * Shown after the last note of a song. Three stars pop in one by one with
- * sparkles, confetti falls, and it shows the new letters, how many notes
- * were played, and the band so far (with a "???" shadow for who's next).
+ * Shown after every song. Three stars pop in one by one with sparkles,
+ * confetti falls, it shows the letters and how many notes were played,
+ * and Chip pops up in the middle and dances a little routine to the beat
+ * (perform, dab left, dab right, cheer...).
+ *
+ * The big yellow button says "Next level!" and goes to the next song,
+ * or after song 3 to the next lesson. After the last step of a world it
+ * says "Back to stages" (for now; later the boss comes there).
  *
  * Start it with:
- *   this.scene.start('SongCompleteScene', { lesson: 1, stars: 3, notes: 10 })
+ *   this.scene.start('SongCompleteScene', { step: 0, song: 0, stars: 3, notes: 10 })
  */
 
 const DESIGN_W = 1920;
@@ -23,24 +28,29 @@ const PANEL = 0x140b38;
 const NAVY = 0x12082d;
 const NAVY_TEXT = '#3c145a';
 
-// Who joins the band after each world (Chip is there from the start).
-// The "???" shadow shows the next one.
-const NEXT_MEMBER: Record<string, string> = {
-  disco_club: 'dottie',
-  pizza_rock: 'slice',
-  ice_cream_disco: 'rocky',
-  fruit_reggae: 'nana',
-  cheese_jazz: 'gus',
-  grand_concert_hall: 'shelly',
-};
+// Chip's dance routine on this screen: one pose per beat.
+// flip = mirror the pose (so the dab goes the other way), dx = step sideways.
+const DANCE_POSES = ['dab', 'cheer', 'perform'] as const;
+const ROUTINE = [
+  { pose: 'perform', flip: false, dx: 0 },
+  { pose: 'dab', flip: false, dx: -34 },
+  { pose: 'dab', flip: true, dx: 34 },
+  { pose: 'cheer', flip: false, dx: 0 },
+  { pose: 'perform', flip: true, dx: 0 },
+  { pose: 'dab', flip: true, dx: 34 },
+  { pose: 'dab', flip: false, dx: -34 },
+  { pose: 'cheer', flip: false, dx: 0 },
+];
+const BEAT_MS = 450;
 
-type Data = { lesson?: number; stars?: number; notes?: number };
+type Data = { step?: number; song?: number; stars?: number; notes?: number };
 
 export default class SongCompleteScene extends Phaser.Scene {
-  private lesson!: Lesson;
+  private stepIndex = 0;
+  private step!: Step;
+  private songNumber = 0;
   private stars = 3;
   private notesPlayed = 0;
-  private nextMember = 'dottie';
   private leaving = false;
 
   constructor() {
@@ -48,18 +58,17 @@ export default class SongCompleteScene extends Phaser.Scene {
   }
 
   init(data: Data) {
-    const n = data?.lesson ?? 1;
-    this.lesson = LESSONS.find((l) => l.number === n) ?? LESSONS[0];
+    this.stepIndex = Phaser.Math.Clamp(data?.step ?? 0, 0, COURSE.length - 1);
+    this.step = COURSE[this.stepIndex];
+    this.songNumber = data?.song ?? 0;
     this.stars = Phaser.Math.Clamp(data?.stars ?? 3, 0, 3);
     this.notesPlayed = data?.notes ?? 10;
-    this.nextMember = NEXT_MEMBER[this.lesson.world] ?? 'dottie';
     this.leaving = false;
   }
 
   preload() {
-    this.load.image(`stage_${this.lesson.world}`, `backgrounds/${this.lesson.world}.png`);
-    this.load.image('chip_cheer', 'characters/chip/chip_cheer.png');
-    this.load.image(`${this.nextMember}_idle`, `characters/${this.nextMember}/${this.nextMember}_idle.png`);
+    this.load.image(`stage_${this.step.world}`, `backgrounds/${this.step.world}.png`);
+    for (const pose of DANCE_POSES) this.load.image(`chip_${pose}`, `characters/chip/chip_${pose}.png`);
   }
 
   create() {
@@ -82,7 +91,7 @@ export default class SongCompleteScene extends Phaser.Scene {
     const W = this.scale.width;
     const H = this.scale.height;
 
-    const bg = this.add.image(W / 2, H / 2, `stage_${this.lesson.world}`);
+    const bg = this.add.image(W / 2, H / 2, `stage_${this.step.world}`);
     bg.setScale(Math.max(W / bg.width, H / bg.height));
     this.add.rectangle(W / 2, H / 2, W, H, 0x0e092f, 0.45);
 
@@ -94,7 +103,7 @@ export default class SongCompleteScene extends Phaser.Scene {
     this.addPanel(root);
     this.addStars(root);
     this.addTexts(root);
-    this.addBand(root);
+    this.addDancer(root);
     this.addButtons(root);
 
     this.cameras.main.fadeIn(300, 0, 0, 0);
@@ -141,12 +150,22 @@ export default class SongCompleteScene extends Phaser.Scene {
     b.lineStyle(6, 0xffffff, 1);
     b.strokeRoundedRect(-w / 2, -h / 2, w, h, h / 2);
     const t = this.add
-      .text(0, 2, 'SONG COMPLETE!', { fontFamily: FONT, fontSize: '74px', fontStyle: '700', color: '#ffffff' })
+      .text(0, 2, this.bannerText(), { fontFamily: FONT, fontSize: '74px', fontStyle: '700', color: '#ffffff' })
       .setOrigin(0.5);
+    if (t.width > w - 70) t.setScale((w - 70) / t.width); // shrink longer titles to fit
     banner.add([b, t]);
     root.add(banner);
     banner.setScale(0);
     this.tweens.add({ targets: banner, scale: 1, duration: 450, ease: 'Back.easeOut' });
+  }
+
+  private lastSong() {
+    return this.songNumber >= SONGS_PER_STEP - 1;
+  }
+
+  private bannerText() {
+    if (!this.lastSong()) return 'SONG COMPLETE!';
+    return this.step.kind === 'lesson' ? 'LESSON COMPLETE!' : 'REVIEW COMPLETE!';
   }
 
   // ---------- Three big stars that pop in one by one ----------
@@ -237,19 +256,21 @@ export default class SongCompleteScene extends Phaser.Scene {
 
   // ---------- Message and the two yellow pills ----------
   private addTexts(root: Phaser.GameObjects.Container) {
-    const message = this.stars === 3 ? 'Great singing! You played every note!' : 'Nice singing! Keep practicing!';
+    let message: string;
+    if (!this.lastSong()) message = `Great singing! Song ${this.songNumber + 1} of ${SONGS_PER_STEP} done!`;
+    else if (this.step.kind === 'lesson') message = 'You finished the whole lesson!';
+    else message = 'You finished the review!';
     root.add(
       this.add
         .text(960, 470, message, { fontFamily: FONT, fontSize: '40px', fontStyle: '700', color: '#ffffff' })
         .setOrigin(0.5),
     );
-    this.addPill(root, 700, 545, `New letters: ${this.lesson.keys.join('  ')}`);
+    const letters =
+      this.step.kind === 'lesson'
+        ? `New letters: ${lessonByNumber(this.step.lesson).keys.join('  ')}`
+        : `Review: ${stepKeys(this.step).length} letters`;
+    this.addPill(root, 700, 545, letters);
     this.addPill(root, 1220, 545, `Notes played: ${this.notesPlayed}`);
-    root.add(
-      this.add
-        .text(960, 610, 'Your band so far', { fontFamily: FONT, fontSize: '30px', fontStyle: '700', color: '#ffffff' })
-        .setOrigin(0.5),
-    );
   }
 
   private addPill(root: Phaser.GameObjects.Container, x: number, y: number, text: string) {
@@ -266,41 +287,79 @@ export default class SongCompleteScene extends Phaser.Scene {
     root.add(this.add.container(x, y, [g, t]));
   }
 
-  // ---------- Your band so far: Chip cheering + "???" for who's next ----------
-  private addBand(root: Phaser.GameObjects.Container) {
-    const chip = this.add.image(840, 830, 'chip_cheer').setOrigin(0.5, 1);
-    const base = 165 / chip.height;
-    chip.setScale(base);
+  // ---------- Chip in the middle, dancing ----------
+  private addDancer(root: Phaser.GameObjects.Container) {
+    const FEET_Y = 878;
+    const chip = this.add.image(960, FEET_Y, 'chip_perform').setOrigin(0.5, 1);
+    const base = 275 / chip.height; // much bigger than before
     root.add(chip);
-    this.tweens.add({ targets: chip, y: 815, duration: 380, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
 
-    const next = this.add.image(1078, 830, `${this.nextMember}_idle`).setOrigin(0.5, 1);
-    next.setScale(165 / next.height);
-    next.setTintFill(0x241552);
-    next.setAlpha(0.7);
-    root.add(next);
-    root.add(
-      this.add
-        .text(1078, 850, '???', { fontFamily: FONT, fontSize: '28px', fontStyle: '700', color: '#ffffff' })
-        .setOrigin(0.5),
-    );
+    // Pop up after the stars, then start the routine
+    chip.setScale(0);
+    this.tweens.add({
+      targets: chip,
+      scale: base,
+      delay: 1500,
+      duration: 450,
+      ease: 'Back.easeOut',
+      onComplete: () => this.dance(chip),
+    });
   }
 
-  // ---------- Replay / Another band member is waiting! / Stages ----------
+  /** One pose per beat, stepping side to side, over and over. */
+  private dance(chip: Phaser.GameObjects.Image) {
+    let beat = 0;
+    const next = () => {
+      const move = ROUTINE[beat % ROUTINE.length];
+      chip.setTexture(`chip_${move.pose}`).setFlipX(move.flip);
+      this.tweens.add({ targets: chip, x: 960 + move.dx, duration: 140, ease: 'Quad.easeOut' });
+      beat++;
+      this.time.delayedCall(BEAT_MS, next);
+    };
+    next();
+  }
+
+  // ---------- Replay / Next level! / Stages ----------
   private addButtons(root: Phaser.GameObjects.Container) {
+    const { label, go } = this.nextAction();
     const replay = this.makeButton(root, 480, 940, 238, 78, 'Replay', false, 36);
-    const next = this.makeButton(root, 960, 940, 656, 108, 'Another band member is waiting!', true, 35);
+    const next = this.makeButton(root, 960, 940, 520, 108, label, true, 46);
     const stages = this.makeButton(root, 1440, 940, 238, 78, 'Stages', false, 36);
 
-    replay.on('pointerdown', () => this.goTo('LessonScene', { lesson: this.lesson.number }));
-    next.on('pointerdown', () => this.goNext());
+    replay.on('pointerdown', () => this.goTo('LessonScene', { step: this.stepIndex, song: this.songNumber }));
+    next.on('pointerdown', go);
     stages.on('pointerdown', () => this.goTo('WorldPickerScene'));
 
     // The big yellow button gently pulses so it's clear what to press
     this.tweens.add({ targets: next, scale: 1.04, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
 
-    this.input.keyboard?.on('keydown-ENTER', () => this.goNext());
+    this.input.keyboard?.on('keydown-ENTER', go);
     this.input.keyboard?.on('keydown-ESC', () => this.goTo('WorldPickerScene'));
+  }
+
+  /** What the big yellow button says and does. */
+  private nextAction(): { label: string; go: () => void } {
+    if (!this.lastSong()) {
+      return {
+        label: 'Next level!',
+        go: () => this.goTo('LessonScene', { step: this.stepIndex, song: this.songNumber + 1 }),
+      };
+    }
+    const nextIndex = this.stepIndex + 1;
+    const nextStep = COURSE[nextIndex];
+    if (nextStep && nextStep.world === this.step.world) {
+      return { label: 'Next level!', go: () => this.goToStep(nextIndex) };
+    }
+    // End of the world. TEMPORARY until the Brain Freeze boss and the
+    // "NEW BAND MEMBER!" screen are built.
+    return { label: 'Back to stages', go: () => this.goTo('WorldPickerScene') };
+  }
+
+  /** Lessons start with the NEW KEYS! intro; reviews go straight to the first song. */
+  private goToStep(index: number) {
+    const step = COURSE[index];
+    if (step.kind === 'lesson') this.goTo('NewKeysScene', { step: index });
+    else this.goTo('LessonScene', { step: index, song: 0 });
   }
 
   private makeButton(
@@ -336,14 +395,6 @@ export default class SongCompleteScene extends Phaser.Scene {
     }
     root.add(btn);
     return btn;
-  }
-
-  private goNext() {
-    // TEMPORARY: the "New band member!" screen and the save system aren't
-    // built yet, so for now this goes on to the next lesson's New Keys intro.
-    const nextLesson = LESSONS.find((l) => l.number === this.lesson.number + 1);
-    if (nextLesson) this.goTo('NewKeysScene', { lesson: nextLesson.number });
-    else this.goTo('WorldPickerScene');
   }
 
   private goTo(sceneKey: string, data?: object) {

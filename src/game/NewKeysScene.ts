@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { FINGERS, LESSONS, fingerName, type Lesson, type Zone } from './newKeys';
+import { COURSE, FINGERS, LESSONS, fingerName, type Lesson, type Zone } from './newKeys';
 
 /*
  * Snack Attack Band - "NEW KEYS!" intro, shown before each lesson.
@@ -8,7 +8,7 @@ import { FINGERS, LESSONS, fingerName, type Lesson, type Zone } from './newKeys'
  * finger types them), the whole keyboard with the new keys lit up yellow,
  * Chip with a speech bubble, and a "Let's play!" button.
  *
- * Start it with:  this.scene.start('NewKeysScene', { lesson: 1 })
+ * Start it with:  this.scene.start('NewKeysScene', { step: 0 })   (a step from COURSE)
  * Bonus: pressing one of the new keys on the real keyboard makes it bounce.
  */
 
@@ -40,6 +40,7 @@ const KEY_STEP = 88;
 
 export default class NewKeysScene extends Phaser.Scene {
   private lesson!: Lesson;
+  private stepIndex = 0;
   private bigKeys: Record<string, Phaser.GameObjects.Container> = {};
   private leaving = false;
 
@@ -47,8 +48,16 @@ export default class NewKeysScene extends Phaser.Scene {
     super('NewKeysScene');
   }
 
-  init(data: { lesson?: number }) {
-    const n = data?.lesson ?? 1;
+  init(data: { step?: number; lesson?: number }) {
+    // Accept { step } (new) or { lesson } (old)
+    let index = data?.step;
+    if (index === undefined) {
+      const n = data?.lesson ?? 1;
+      index = Math.max(0, COURSE.findIndex((s) => s.kind === 'lesson' && s.lesson === n));
+    }
+    this.stepIndex = index;
+    const step = COURSE[index];
+    const n = step && step.kind === 'lesson' ? step.lesson : 1;
     this.lesson = LESSONS.find((l) => l.number === n) ?? LESSONS[0];
     this.bigKeys = {};
     this.leaving = false;
@@ -364,7 +373,7 @@ export default class NewKeysScene extends Phaser.Scene {
     this.cameras.main.fadeOut(300, 0, 0, 0);
     this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
       // On to the level itself
-      this.scene.start('LessonScene', { lesson: this.lesson.number });
+      this.scene.start('LessonScene', { step: this.stepIndex, song: 0 });
     });
   }
 }

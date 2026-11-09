@@ -1,21 +1,35 @@
 import Phaser from 'phaser';
 import DJKeyboard from './DJKeyboard';
-import { LESSONS, makeSong, type Lesson } from './newKeys';
+import {
+  COURSE,
+  SONGS_PER_STEP,
+  SONG_NAMES,
+  lessonByNumber,
+  makeStepSong,
+  stepKeys,
+  type SongPlan,
+  type Step,
+} from './newKeys';
 
 /*
- * Snack Attack Band - the level (gameplay) screen.
+ * Snack Attack Band - the level (gameplay) screen. Plays ONE song of a step.
  *
- * PIECE 2 of 3: typing!
- * - A song is 10 letters. The letter to type is in the big yellow star,
- *   and only that key glows on the DJ keyboard (all others stay dim).
- * - Right key: the star does a little spin-bounce, sparkles, Chip sings,
+ * A step is a lesson or a review lesson (see COURSE in newKeys.ts).
+ * Every step has 3 songs:  song 0 = warm-up/mix, 1 = mix, 2 = words or challenge.
+ *
+ * - The letter to type is in the big yellow star, and only that key glows
+ *   on the DJ keyboard (all others stay dim).
+ * - Word songs also show the whole word under the star.
+ * - Right key: the star spin-bounces, sparkles, Chip sings and hops,
  *   a music note turns gold, next letter.
  * - Wrong key: nothing bad happens (no sound, no penalty). It just waits.
- * - Stars fill in as the song goes: 1 star at 4 notes, 2 at 7, 3 at 10.
- * After the last note Chip cheers, then the "SONG COMPLETE!" screen opens.
+ * - Stars fill in as the song goes (at about 40%, 70% and 100%).
+ * After the last note: the lights dim like a disco party (sweeping colored
+ * beams, floating disco-ball spots, confetti, a spotlight on Chip), the star
+ * says "YES!", Chip cheers, then the Song complete screen opens.
  * (Sound comes later, designed together with you.)
  *
- * Start it with:  this.scene.start('LessonScene', { lesson: 1 })
+ * Start it with:  this.scene.start('LessonScene', { step: 0, song: 0 })
  */
 
 const DESIGN_W = 1920;
@@ -23,13 +37,19 @@ const DESIGN_H = 1080;
 const FONT = 'Poppins, "Arial Rounded MT Bold", Arial, sans-serif';
 
 const YELLOW = 0xffd633;
+const PINK = 0xff4f9a;
 const NAVY_TEXT = '#3c145a';
 const PANEL = 0x12082d;
-const NOTES_IN_SONG = 10;
-const STAR_AT = [4, 7, 10]; // notes needed for star 1, 2 and 3
+
+type Data = { step?: number; song?: number; lesson?: number };
 
 export default class LessonScene extends Phaser.Scene {
-  private lesson!: Lesson;
+  private stepIndex = 0;
+  private step!: Step;
+  private songNumber = 0;
+  private plan!: SongPlan;
+  private starAt: number[] = [];
+
   private keyboard!: DJKeyboard;
   private root!: Phaser.GameObjects.Container;
   private chip!: Phaser.GameObjects.Image;
@@ -39,23 +59,35 @@ export default class LessonScene extends Phaser.Scene {
   private target!: Phaser.GameObjects.Container;
   private targetLetter!: Phaser.GameObjects.Text;
   private prompt!: Phaser.GameObjects.Text;
+  private wordDone?: Phaser.GameObjects.Text;
+  private wordRest?: Phaser.GameObjects.Text;
 
-  private song: string[] = [];
   private position = 0; // how many letters are done
   private finished = false;
-  private changing = false; // true while one letter swaps to the next
+  private changing = false; // true while one letter swaps to the next (or during the intro banner)
   private leaving = false;
 
   constructor() {
     super('LessonScene');
   }
 
-  init(data: { lesson?: number }) {
-    const n = data?.lesson ?? 1;
-    this.lesson = LESSONS.find((l) => l.number === n) ?? LESSONS[0];
+  init(data: Data) {
+    // Accept { step, song } (new) or { lesson } (old)
+    let index = data?.step ?? 0;
+    if (data?.step === undefined && data?.lesson !== undefined) {
+      index = Math.max(0, COURSE.findIndex((s) => s.kind === 'lesson' && s.lesson === data.lesson));
+    }
+    this.stepIndex = Phaser.Math.Clamp(index, 0, COURSE.length - 1);
+    this.step = COURSE[this.stepIndex];
+    this.songNumber = Phaser.Math.Clamp(data?.song ?? 0, 0, SONGS_PER_STEP - 1);
+    this.plan = makeStepSong(this.stepIndex, this.songNumber);
+    const n = this.plan.letters.length;
+    this.starAt = [Math.ceil(n * 0.4), Math.ceil(n * 0.7), n];
+
     this.notes = [];
     this.stars = [];
-    this.song = makeSong(this.lesson.number, NOTES_IN_SONG);
+    this.wordDone = undefined;
+    this.wordRest = undefined;
     this.position = 0;
     this.finished = false;
     this.changing = false;
@@ -64,7 +96,7 @@ export default class LessonScene extends Phaser.Scene {
   }
 
   preload() {
-    this.load.image(`stage_${this.lesson.world}`, `backgrounds/${this.lesson.world}.png`);
+    this.load.image(`stage_${this.step.world}`, `backgrounds/${this.step.world}.png`);
     for (const pose of ['idle', 'blink', 'sing_open', 'cheer']) {
       this.load.image(`chip_${pose}`, `characters/chip/chip_${pose}.png`);
     }
@@ -79,6 +111,14 @@ export default class LessonScene extends Phaser.Scene {
       g.generateTexture('sparkle', 16, 16);
       g.destroy();
     }
+    // A small white rectangle texture for confetti
+    if (!this.textures.exists('confetti')) {
+      const g = this.make.graphics({ x: 0, y: 0 }, false);
+      g.fillStyle(0xffffff, 1);
+      g.fillRoundedRect(0, 0, 16, 9, 3);
+      g.generateTexture('confetti', 16, 9);
+      g.destroy();
+    }
 
     document.fonts
       .load('700 48px Poppins')
@@ -90,7 +130,7 @@ export default class LessonScene extends Phaser.Scene {
     const W = this.scale.width;
     const H = this.scale.height;
 
-    const bg = this.add.image(W / 2, H / 2, `stage_${this.lesson.world}`);
+    const bg = this.add.image(W / 2, H / 2, `stage_${this.step.world}`);
     bg.setScale(Math.max(W / bg.width, H / bg.height));
 
     const fit = Math.min(W / DESIGN_W, H / DESIGN_H);
@@ -103,13 +143,19 @@ export default class LessonScene extends Phaser.Scene {
     this.addStars(root);
     this.addNotes(root);
     this.addLevelLabel(root);
+    this.addSongTag(root);
     this.addTarget(root);
     this.addPauseButton(root);
 
-    this.showLetter();
     this.input.keyboard?.on('keydown', (e: KeyboardEvent) => this.onKey(e));
-
     this.cameras.main.fadeIn(300, 0, 0, 0);
+
+    // Review lessons start with a "REVIEW TIME!" banner
+    if (this.step.kind === 'review' && this.songNumber === 0) {
+      this.showReviewBanner(root);
+    } else {
+      this.showLetter();
+    }
   }
 
   // ===================== The typing game =====================
@@ -120,7 +166,7 @@ export default class LessonScene extends Phaser.Scene {
     this.keyboard.press(typed);
     if (this.finished || this.leaving || this.changing) return;
 
-    if (typed === this.song[this.position]) {
+    if (typed === this.plan.letters[this.position]) {
       this.correct();
     }
     // Wrong key: on purpose, nothing happens. The glowing key keeps waiting.
@@ -133,7 +179,8 @@ export default class LessonScene extends Phaser.Scene {
     this.burstSparkles(1300, 250);
     this.chipSings();
     this.setProgress(this.position, true);
-    this.setStars(STAR_AT.filter((n) => this.position >= n).length);
+    this.setStars(this.starAt.filter((n) => this.position >= n).length);
+    this.updateWord();
 
     // Pop the letter, then show the next one
     this.tweens.add({
@@ -142,42 +189,188 @@ export default class LessonScene extends Phaser.Scene {
       alpha: 0,
       duration: 160,
       onComplete: () => {
-        if (this.position >= this.song.length) this.songDone();
+        if (this.position >= this.plan.letters.length) this.songDone();
         else this.showLetter();
       },
     });
   }
 
   private showLetter() {
-    const letter = this.song[this.position];
+    const letter = this.plan.letters[this.position];
     this.targetLetter.setText(letter).setScale(0.4).setAlpha(1);
     this.tweens.add({ targets: this.targetLetter, scale: 1, duration: 220, ease: 'Back.easeOut' });
     this.keyboard.setTarget(letter);
+    this.updateWord();
     this.changing = false;
   }
 
   private songDone() {
     this.finished = true;
     this.keyboard.setTarget(null);
-    this.targetLetter.setText('');
-    this.tweens.add({ targets: this.target, angle: 360, duration: 700, ease: 'Cubic.easeOut' });
     this.prompt.setText('You did it!');
     this.chip.setTexture('chip_cheer');
     this.chipSinging = true; // stop blinking while cheering
-    this.burstSparkles(790, 600);
+
+    this.discoParty();
+
+    // The star says YES! and spins
+    this.targetLetter.setText('YES!').setFontSize(96).setScale(0.3).setAlpha(1);
+    this.tweens.add({ targets: this.targetLetter, scale: 1, duration: 350, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: this.target, angle: 360, scale: 1.15, duration: 800, ease: 'Cubic.easeOut' });
+    this.burstSparkles(1300, 250);
 
     // After a short cheer, show the "SONG COMPLETE!" screen
-    this.time.delayedCall(1400, () => {
+    this.time.delayedCall(2800, () => {
       if (this.leaving) return;
       this.leaving = true;
       this.cameras.main.fadeOut(300, 0, 0, 0);
       this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
         this.scene.start('SongCompleteScene', {
-          lesson: this.lesson.number,
-          stars: STAR_AT.filter((n) => this.position >= n).length,
-          notes: this.song.length,
+          step: this.stepIndex,
+          song: this.songNumber,
+          stars: this.starAt.filter((n) => this.position >= n).length,
+          notes: this.plan.letters.length,
         });
       });
+    });
+  }
+
+  // ===================== Disco party (end of a song) =====================
+
+  private discoParty() {
+    const root = this.root;
+
+    // 1. Lights dim (everything except Chip and the star)
+    const dim = this.add.rectangle(960, 540, 1920, 1080, 0x07031a, 0).setOrigin(0.5);
+    root.add(dim);
+    this.tweens.add({ targets: dim, fillAlpha: 0.62, duration: 500 });
+
+    // 2. A soft spotlight on Chip
+    const spot = this.add.graphics();
+    for (let r = 340; r > 120; r -= 20) {
+      spot.fillStyle(0xfff3c4, 0.035);
+      spot.fillEllipse(790, 760, r * 2, r * 2.3);
+    }
+    spot.setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
+    root.add(spot);
+    this.tweens.add({ targets: spot, alpha: 1, duration: 600 });
+
+    // 3. Colored beams sweeping from the top, like stage lights
+    const beamColors = [0xff4f9a, 0x7fd8ff, 0xffd633, 0x9b7bff];
+    [260, 700, 1220, 1660].forEach((x, i) => {
+      const beam = this.add.graphics({ x, y: -30 });
+      beam.fillStyle(beamColors[i], 0.22);
+      beam.fillTriangle(0, 0, -150, 1100, 150, 1100);
+      beam.setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
+      beam.setAngle(i % 2 === 0 ? -22 : 22);
+      root.add(beam);
+      this.tweens.add({ targets: beam, alpha: 1, duration: 500 });
+      this.tweens.add({
+        targets: beam,
+        angle: i % 2 === 0 ? 22 : -22,
+        duration: 1100 + i * 120,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
+    });
+
+    // 4. Disco-ball light spots drifting around
+    const spotColors = [0xff8fc8, 0x7fd8ff, 0xffd633, 0x78dc8c, 0xffffff];
+    for (let i = 0; i < 26; i++) {
+      const dot = this.add.circle(
+        Phaser.Math.Between(80, 1840),
+        Phaser.Math.Between(80, 1000),
+        Phaser.Math.Between(10, 24),
+        spotColors[i % spotColors.length],
+        0.55,
+      );
+      dot.setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
+      root.add(dot);
+      this.tweens.add({ targets: dot, alpha: 1, duration: 400, delay: Phaser.Math.Between(0, 400) });
+      this.tweens.add({
+        targets: dot,
+        x: dot.x + Phaser.Math.Between(-260, 260),
+        y: dot.y + Phaser.Math.Between(-120, 120),
+        duration: Phaser.Math.Between(1400, 2400),
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
+    }
+
+    // 5. Confetti falling
+    const confettiColors = [0xffd633, 0xff8fc8, 0x78dc8c, 0x7fd8ff, 0xffb257];
+    for (let i = 0; i < 70; i++) {
+      const c = this.add.image(Phaser.Math.Between(0, 1920), Phaser.Math.Between(-600, -20), 'confetti');
+      c.setTint(confettiColors[i % confettiColors.length]).setAngle(Phaser.Math.Between(0, 180));
+      root.add(c);
+      this.tweens.add({
+        targets: c,
+        y: 1120,
+        x: c.x + Phaser.Math.Between(-120, 120),
+        angle: c.angle + Phaser.Math.Between(240, 720),
+        duration: Phaser.Math.Between(1800, 3000),
+        ease: 'Sine.easeIn',
+      });
+    }
+
+    // Chip and the star stay bright on top of the party
+    root.bringToTop(this.chip);
+    root.bringToTop(this.target);
+    root.bringToTop(this.prompt);
+  }
+
+  // ===================== Word songs =====================
+
+  /** Under the star: the current word, with the letters already typed in yellow. */
+  private updateWord() {
+    if (this.plan.kind !== 'words' || !this.wordDone || !this.wordRest) return;
+    const i = Math.min(this.position, this.plan.letters.length - 1);
+    const w = this.plan.wordOf[i];
+    const word = this.plan.words[w] ?? '';
+    const startOfWord = this.plan.wordOf.indexOf(w);
+    const typed = this.position >= this.plan.letters.length ? word.length : this.position - startOfWord;
+    const done = word.slice(0, typed).toUpperCase();
+    const rest = word.slice(typed).toUpperCase();
+    this.wordDone.setText(done);
+    this.wordRest.setText(rest);
+    const total = this.wordDone.width + this.wordRest.width;
+    this.wordDone.setX(1300 - total / 2);
+    this.wordRest.setX(1300 - total / 2 + this.wordDone.width);
+  }
+
+  // ===================== Review intro =====================
+
+  private showReviewBanner(root: Phaser.GameObjects.Container) {
+    this.changing = true;
+    const w = 640;
+    const h = 110;
+    const banner = this.add.container(1300, 300);
+    const g = this.add.graphics();
+    g.fillStyle(PINK, 1);
+    g.fillRoundedRect(-w / 2, -h / 2, w, h, h / 2);
+    g.lineStyle(7, 0xffffff, 1);
+    g.strokeRoundedRect(-w / 2, -h / 2, w, h, h / 2);
+    const t = this.add
+      .text(0, 2, 'REVIEW TIME!', { fontFamily: FONT, fontSize: '70px', fontStyle: '700', color: '#ffffff' })
+      .setOrigin(0.5);
+    banner.add([g, t]);
+    root.add(banner);
+    this.target.setVisible(false);
+    banner.setScale(0);
+    this.tweens.add({
+      targets: banner,
+      scale: 1,
+      duration: 450,
+      ease: 'Back.easeOut',
+      hold: 1100,
+      yoyo: true,
+      onComplete: () => {
+        banner.destroy();
+        this.target.setVisible(true);
+        this.showLetter();
+      },
     });
   }
 
@@ -264,22 +457,19 @@ export default class LessonScene extends Phaser.Scene {
       g.setData('gold', gold);
       g.clear();
       g.fillStyle(gold ? YELLOW : 0xffffff, 1);
-      const pts: Phaser.Math.Vector2[] = [];
-      for (let k = 0; k < 10; k++) {
-        const r = k % 2 === 0 ? 30 : 13;
-        const a = -Math.PI / 2 + (k * Math.PI) / 5;
-        pts.push(new Phaser.Math.Vector2(Math.cos(a) * r, Math.sin(a) * r));
-      }
-      g.fillPoints(pts, true);
+      g.fillPoints(this.starPoints(30, 13), true);
       if (gold && !wasGold) {
         this.tweens.add({ targets: g, scale: 1.6, duration: 160, yoyo: true, ease: 'Back.easeOut' });
       }
     });
   }
 
+  /** One music note per letter, spread across the top. */
   private addNotes(root: Phaser.GameObjects.Container) {
-    for (let i = 0; i < NOTES_IN_SONG; i++) {
-      const g = this.add.graphics({ x: 502 + i * 62, y: 60 });
+    const n = this.plan.letters.length;
+    const step = Math.min(62, 620 / Math.max(1, n - 1));
+    for (let i = 0; i < n; i++) {
+      const g = this.add.graphics({ x: 502 + i * step, y: 60 });
       root.add(g);
       this.notes.push(g);
     }
@@ -301,7 +491,14 @@ export default class LessonScene extends Phaser.Scene {
   }
 
   private addLevelLabel(root: Phaser.GameObjects.Container) {
-    const text = `Level ${this.lesson.number}: ${this.lesson.rowName} ${this.lesson.keys.join(' and ')}`;
+    let text: string;
+    if (this.step.kind === 'lesson') {
+      const lesson = lessonByNumber(this.step.lesson);
+      text = `Level ${lesson.number}: ${lesson.rowName} ${lesson.keys.join(' and ')}`;
+    } else {
+      const keys = stepKeys(this.step);
+      text = keys.length <= 10 ? `${this.step.title}: ${keys.join(' ')}` : `${this.step.title}: all ${keys.length} letters`;
+    }
     const t = this.add.text(60, 138, text, {
       fontFamily: FONT,
       fontSize: '30px',
@@ -312,6 +509,27 @@ export default class LessonScene extends Phaser.Scene {
     });
     t.setOrigin(0, 0.5);
     root.add(t);
+  }
+
+  /** Small pill under the label: "Song 1 of 3 · Warm-up" */
+  private addSongTag(root: Phaser.GameObjects.Container) {
+    const t = this.add
+      .text(0, 1, `Song ${this.songNumber + 1} of ${SONGS_PER_STEP} · ${SONG_NAMES[this.plan.kind]}`, {
+        fontFamily: FONT,
+        fontSize: '24px',
+        fontStyle: '700',
+        color: '#ffffff',
+      })
+      .setOrigin(0, 0.5);
+    const w = t.width + 40;
+    const h = 42;
+    const g = this.add.graphics();
+    g.fillStyle(PANEL, 0.9);
+    g.fillRoundedRect(0, -h / 2, w, h, h / 2);
+    g.lineStyle(3, 0xffffff, 0.9);
+    g.strokeRoundedRect(0, -h / 2, w, h, h / 2);
+    t.setX(20);
+    root.add(this.add.container(56, 192, [g, t]));
   }
 
   private addTarget(root: Phaser.GameObjects.Container) {
@@ -343,9 +561,23 @@ export default class LessonScene extends Phaser.Scene {
       })
       .setOrigin(0.5);
     root.add(this.prompt);
+
+    // Word songs: the whole word under the prompt (typed part turns yellow)
+    if (this.plan.kind === 'words') {
+      const style = {
+        fontFamily: FONT,
+        fontSize: '64px',
+        fontStyle: '700',
+        stroke: '#12082d',
+        strokeThickness: 8,
+      };
+      this.wordDone = this.add.text(1300, 535, '', { ...style, color: '#ffd633' }).setOrigin(0, 0.5);
+      this.wordRest = this.add.text(1300, 535, '', { ...style, color: '#ffffff' }).setOrigin(0, 0.5);
+      root.add([this.wordDone, this.wordRest]);
+    }
   }
 
-  /** Points of a 5-pointed star centered on 0,0 (a bit chubby so a letter fits). */
+  /** Points of a 5-pointed star centered on 0,0. */
   private starPoints(outer: number, inner: number) {
     const pts: Phaser.Math.Vector2[] = [];
     for (let k = 0; k < 10; k++) {
@@ -400,3 +632,4 @@ export default class LessonScene extends Phaser.Scene {
     });
   }
 }
+
