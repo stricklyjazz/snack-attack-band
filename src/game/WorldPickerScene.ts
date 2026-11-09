@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { COURSE, firstStepOfWorld } from './newKeys';
+import { COURSE } from './newKeys';
+import { getSave, nextPlace, unlockedWorlds, worldStars } from './save';
 
 /*
  * Snack Attack Band - World picker ("CHOOSE YOUR STAGE")
@@ -40,12 +41,6 @@ const WORLDS = [
   { id: 'grand_concert_hall', name: 'Grand Concert Hall', member: 'shelly' },
 ];
 
-// TEMPORARY: until the save system is built, only Disco Club is unlocked
-// and no stars are earned yet. Later this will come from the saved game.
-const PROGRESS = {
-  unlockedCount: 1,
-  stars: [0, 0, 0, 0, 0, 0], // 0 to 3 stars for each world
-};
 
 // Layout (mockup pixels)
 const RECORD_Y = 600; // middle of the records
@@ -117,7 +112,9 @@ export default class WorldPickerScene extends Phaser.Scene {
     this.addPlayButton(root);
     this.addKeyboard();
 
-    this.select(0, false);
+    // Start on the newest unlocked world
+    const lastUnlocked = this.slots.reduce((last, slot) => (slot.unlocked ? slot.index : last), 0);
+    this.select(lastUnlocked, false);
     this.cameras.main.fadeIn(300, 0, 0, 0);
   }
 
@@ -177,7 +174,8 @@ export default class WorldPickerScene extends Phaser.Scene {
   // ---------- One record (plus its band member, label and stars) ----------
   private addRecord(root: Phaser.GameObjects.Container, world: (typeof WORLDS)[number], i: number) {
     const x = FIRST_X + i * GAP_X;
-    const unlocked = i < PROGRESS.unlockedCount;
+    const save = getSave(this);
+    const unlocked = unlockedWorlds(save).includes(world.id);
 
     // Soft golden glow, only shown behind the selected record
     const glow = this.add.graphics({ x, y: RECORD_Y });
@@ -234,7 +232,7 @@ export default class WorldPickerScene extends Phaser.Scene {
     if (unlocked) {
       const stars = this.add.graphics({ x, y: STARS_Y });
       for (let s = 0; s < 3; s++) {
-        const earned = s < PROGRESS.stars[i];
+        const earned = s < worldStars(save, world.id);
         stars.fillStyle(earned ? STAR_GOLD : 0xffffff, 1);
         this.fillStar(stars, (s - 1) * 46, 0, 17, 7.5);
       }
@@ -325,7 +323,7 @@ export default class WorldPickerScene extends Phaser.Scene {
   // ---------- Hint line ----------
   private addHint(root: Phaser.GameObjects.Container) {
     const hint = this.add
-      .text(960, 892, 'Finish a song to unlock the next stage and a new band member!', {
+      .text(960, 892, 'Finish every level in a stage to unlock the next one!', {
         fontFamily: FONT,
         fontSize: '27px',
         fontStyle: '700',
@@ -374,14 +372,14 @@ export default class WorldPickerScene extends Phaser.Scene {
     if (button) {
       this.tweens.add({ targets: button, scale: 0.92, duration: 90, yoyo: true });
     }
-    // Start the world's first step: lessons begin with the "NEW KEYS!" intro,
-    // review lessons go straight to the first song.
-    // (Later the save system will remember where you left off.)
-    const index = firstStepOfWorld(world.id);
+    // Continue where you left off in this world (the save remembers).
+    // A lesson's first song starts with the "NEW KEYS!" intro; everything
+    // else goes straight to the song.
+    const { step: index, song } = nextPlace(getSave(this), world.id);
     const step = COURSE[index];
     if (!step) this.goTo('StageScene', { world: world.id });
-    else if (step.kind === 'lesson') this.goTo('NewKeysScene', { step: index });
-    else this.goTo('LessonScene', { step: index, song: 0 });
+    else if (step.kind === 'lesson' && song === 0) this.goTo('NewKeysScene', { step: index });
+    else this.goTo('LessonScene', { step: index, song });
   }
 
   // ---------- Keyboard: arrows to choose, Enter to play, Esc to go back ----------

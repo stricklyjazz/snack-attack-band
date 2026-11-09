@@ -1,5 +1,15 @@
 import Phaser from 'phaser';
 import { COURSE, SONGS_PER_STEP, lessonByNumber, stepKeys, type Step } from './newKeys';
+import { WORLD_ORDER, getSave, isWorldDone, recordSong, updateSave } from './save';
+
+const WORLD_NAMES: Record<string, string> = {
+  disco_club: 'Disco Club',
+  pizza_rock: 'Pizza Rock',
+  ice_cream_disco: 'Ice-Cream Disco',
+  fruit_reggae: 'Fruit Reggae',
+  cheese_jazz: 'Cheese Jazz',
+  grand_concert_hall: 'Grand Concert Hall',
+};
 
 /*
  * Snack Attack Band - "SONG COMPLETE!" screen (silent for now).
@@ -51,6 +61,7 @@ export default class SongCompleteScene extends Phaser.Scene {
   private songNumber = 0;
   private stars = 3;
   private notesPlayed = 0;
+  private worldJustFinished = false;
   private leaving = false;
 
   constructor() {
@@ -64,6 +75,12 @@ export default class SongCompleteScene extends Phaser.Scene {
     this.stars = Phaser.Math.Clamp(data?.stars ?? 3, 0, 3);
     this.notesPlayed = data?.notes ?? 10;
     this.leaving = false;
+
+    // Save this song (automatically, every time)
+    const world = this.step.world;
+    const wasDone = isWorldDone(getSave(this), world);
+    const after = updateSave(this, (save) => recordSong(save, this.stepIndex, this.songNumber, this.stars));
+    this.worldJustFinished = !wasDone && isWorldDone(after, world);
   }
 
   preload() {
@@ -257,14 +274,18 @@ export default class SongCompleteScene extends Phaser.Scene {
   // ---------- Message and the two yellow pills ----------
   private addTexts(root: Phaser.GameObjects.Container) {
     let message: string;
-    if (!this.lastSong()) message = `Great singing! Song ${this.songNumber + 1} of ${SONGS_PER_STEP} done!`;
+    const nextWorld = WORLD_ORDER[WORLD_ORDER.indexOf(this.step.world) + 1];
+    if (this.worldJustFinished && nextWorld) {
+      message = `You finished ${WORLD_NAMES[this.step.world]}! ${WORLD_NAMES[nextWorld]} is unlocked!`;
+    } else if (this.worldJustFinished) message = 'You finished every stage!';
+    else if (!this.lastSong()) message = `Great singing! Song ${this.songNumber + 1} of ${SONGS_PER_STEP} done!`;
     else if (this.step.kind === 'lesson') message = 'You finished the whole lesson!';
     else message = 'You finished the review!';
-    root.add(
-      this.add
-        .text(960, 470, message, { fontFamily: FONT, fontSize: '40px', fontStyle: '700', color: '#ffffff' })
-        .setOrigin(0.5),
-    );
+    const msg = this.add
+      .text(960, 470, message, { fontFamily: FONT, fontSize: '40px', fontStyle: '700', color: '#ffffff' })
+      .setOrigin(0.5);
+    if (msg.width > 1150) msg.setScale(1150 / msg.width); // long messages shrink to fit the panel
+    root.add(msg);
     const letters =
       this.step.kind === 'lesson'
         ? `New letters: ${lessonByNumber(this.step.lesson).keys.join('  ')}`

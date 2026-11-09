@@ -1,0 +1,167 @@
+import { COURSE, SONGS_PER_STEP } from './newKeys';
+
+/*
+ * Snack Attack Band - the save system.
+ *
+ * One save only, kept on this computer in the browser's own storage
+ * (IndexedDB). No accounts, nothing goes online.
+ *
+ * The game keeps the current save in Phaser's registry under 'save':
+ *   const save = getSave(this);                     // read it
+ *   updateSave(this, (s) => recordSong(s, 0, 0, 3)); // change it (saves automatically)
+ *
+ * The functions in the middle of this file are "pure" (they only work
+ * with the data you give them), so they are easy to test in save.test.ts.
+ */
+
+export type SaveData = {
+  version: 1;
+  songsDone: Record<string, number>; // step index -> how many of its 3 songs are done (0-3)
+  stars: Record<string, number>; // "step-song" -> best stars for that song (0-3)
+  soundOn: boolean;
+};
+
+export function emptySave(): SaveData {
+  return { version: 1, songsDone: {}, stars: {}, soundOn: true };
+}
+
+// ======================= Worlds in order =======================
+
+/** The worlds in play order, taken from the course. */
+export const WORLD_ORDER: string[] = [...new Set(COURSE.map((s) => s.world))];
+
+function stepsOfWorld(world: string): number[] {
+  return COURSE.flatMap((s, i) => (s.world === world ? [i] : []));
+}
+
+// ======================= Pure logic (tested) =======================
+
+/** A song was finished: remember it (keeps the best stars). Returns a NEW save. */
+export function recordSong(save: SaveData, step: number, song: number, stars: number): SaveData {
+  const key = String(step);
+  const starKey = `${step}-${song}`;
+  return {
+    ...save,
+    songsDone: { ...save.songsDone, [key]: Math.max(save.songsDone[key] ?? 0, song + 1) },
+    stars: { ...save.stars, [starKey]: Math.max(save.stars[starKey] ?? 0, stars) },
+  };
+}
+
+export function isStepDone(save: SaveData, step: number): boolean {
+  return (save.songsDone[String(step)] ?? 0) >= SONGS_PER_STEP;
+}
+
+export function isWorldDone(save: SaveData, world: string): boolean {
+  const steps = stepsOfWorld(world);
+  return steps.length > 0 && steps.every((i) => isStepDone(save, i));
+}
+
+/**
+ * Worlds you can play: the first one always, then each next one once the
+ * world before it is finished. (Later the Brain Freeze boss will sit in between.)
+ */
+export function unlockedWorlds(save: SaveData): string[] {
+  const out: string[] = [];
+  for (const w of WORLD_ORDER) {
+    out.push(w);
+    if (!isWorldDone(save, w)) break;
+  }
+  return out;
+}
+
+/** How much of a world is done, from 0 to 1 (counting songs). */
+export function worldProgress(save: SaveData, world: string): number {
+  const steps = stepsOfWorld(world);
+  if (steps.length === 0) return 0;
+  const done = steps.reduce((sum, i) => sum + Math.min(save.songsDone[String(i)] ?? 0, SONGS_PER_STEP), 0);
+  return done / (steps.length * SONGS_PER_STEP);
+}
+
+/** Stars under a world's record: 1 at a third done, 2 at two thirds, 3 when finished. */
+export function worldStars(save: SaveData, world: string): number {
+  const p = worldProgress(save, world);
+  if (p >= 1) return 3;
+  if (p >= 2 / 3) return 2;
+  if (p >= 1 / 3) return 1;
+  return 0;
+}
+
+/**
+ * Where to continue in a world: the first song not played yet.
+ * A finished world starts again from its first step.
+ */
+export function nextPlace(save: SaveData, world: string): { step: number; song: number } {
+  const steps = stepsOfWorld(world);
+  for (const i of steps) {
+    const done = save.songsDone[String(i)] ?? 0;
+    if (done < SONGS_PER_STEP) return { step: i, song: done };
+  }
+  return { step: steps[0] ?? 0, song: 0 };
+}
+
+// ======================= Storage (IndexedDB) =======================
+
+const DB_NAME = 'snack-attack-band';
+const STORE = 'save';
+const KEY = 'main';
+
+function openDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = () => req.result.createObjectStore(STORE);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+/** Load the save. If there is none (or anything goes wrong), start a fresh one. */
+export async function loadSave(): Promise<SaveData> {
+  try {
+    const db = await openDb();
+    const data = await new Promise<unknown>((resolve, reject) => {
+      const req = db.transaction(STORE, 'readonly').objectStore(STORE).get(KEY);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    db.close();
+    if (data && typeof data === 'object' && (data as SaveData).version === 1) {
+      return { ...emptySave(), ...(data as SaveData) };
+    }
+  } catch (err) {
+    console.warn('Could not load the save, starting fresh.', err);
+  }
+  return emptySave();
+}
+
+/** Write the save to the browser's storage. */
+export async function writeSave(data: SaveData): Promise<void> {
+  try {
+    const db = await openDb();
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(STORE, 'readwrite');
+      tx.objectStore(STORE).put(data, KEY);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    db.close();
+  } catch (err) {
+    console.warn('Could not save the game.', err);
+  }
+}
+
+// ======================= Helpers for scenes =======================
+
+type HasRegistry = { registry: { get(key: string): unknown; set(key: string, value: unknown): unknown } };
+
+/** The current save (a fresh one if the title screen hasn't loaded it yet). */
+export function getSave(scene: HasRegistry): SaveData {
+  return (scene.registry.get('save') as SaveData | undefined) ?? emptySave();
+}
+
+/** Change the save and write it to storage right away. */
+export function updateSave(scene: HasRegistry, change: (s: SaveData) => SaveData): SaveData {
+  const next = change(getSave(scene));
+  scene.registry.set('save', next);
+  void writeSave(next);
+  return next;
+}

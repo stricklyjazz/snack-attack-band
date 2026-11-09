@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { getSave, loadSave, updateSave } from './save';
 
 /*
  * Snack Attack Band - Title screen
@@ -63,12 +64,16 @@ export default class TitleScene extends Phaser.Scene {
   create() {
     this.starting = false;
 
-    // Wait for the Poppins font so the words don't flash in a plain font.
-    // If the font can't load, the game still starts with a backup font.
-    document.fonts
-      .load('700 72px Poppins')
-      .catch(() => undefined)
-      .finally(() => this.buildScreen());
+    // Wait for the Poppins font (so the words don't flash in a plain font)
+    // and load the saved game (only the first time). If either fails,
+    // the game still starts: a backup font and a fresh save.
+    const font = document.fonts.load('700 72px Poppins').catch(() => undefined);
+    const save = this.registry.get('save')
+      ? Promise.resolve()
+      : loadSave().then((data) => {
+          this.registry.set('save', data);
+        });
+    Promise.all([font, save]).finally(() => this.buildScreen());
   }
 
   private buildScreen() {
@@ -267,14 +272,14 @@ export default class TitleScene extends Phaser.Scene {
   }
 
   private addSoundButton(root: Phaser.GameObjects.Container) {
-    // Remember the choice for the rest of the game (until the page reloads)
-    let soundOn = this.registry.get('soundOn') ?? true;
+    // The choice is part of the saved game, so it's remembered next time too
+    let soundOn = getSave(this).soundOn;
     this.sound.mute = !soundOn;
 
     const { pill, label } = this.makePill(145, 68, soundOn ? 'Sound on' : 'Sound off');
     pill.on('pointerdown', () => {
       soundOn = !soundOn;
-      this.registry.set('soundOn', soundOn);
+      updateSave(this, (s) => ({ ...s, soundOn }));
       this.sound.mute = !soundOn;
       label.setText(soundOn ? 'Sound on' : 'Sound off');
     });

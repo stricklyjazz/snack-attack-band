@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'vitest';
+import { COURSE, SONGS_PER_STEP } from './newKeys';
+import {
+  WORLD_ORDER,
+  emptySave,
+  isStepDone,
+  isWorldDone,
+  nextPlace,
+  recordSong,
+  unlockedWorlds,
+  worldProgress,
+  worldStars,
+  type SaveData,
+} from './save';
+
+/** Pretend every song of every step in a world was played. */
+function finishWorld(save: SaveData, world: string): SaveData {
+  let s = save;
+  COURSE.forEach((step, i) => {
+    if (step.world !== world) return;
+    for (let song = 0; song < SONGS_PER_STEP; song++) s = recordSong(s, i, song, 3);
+  });
+  return s;
+}
+
+describe('save', () => {
+  it('a new save starts at the very first song', () => {
+    expect(nextPlace(emptySave(), 'disco_club')).toEqual({ step: 0, song: 0 });
+  });
+
+  it('only Disco Club is unlocked at the start', () => {
+    expect(unlockedWorlds(emptySave())).toEqual(['disco_club']);
+  });
+
+  it('remembers songs and continues from the next one', () => {
+    let s = recordSong(emptySave(), 0, 0, 3);
+    expect(nextPlace(s, 'disco_club')).toEqual({ step: 0, song: 1 });
+    s = recordSong(s, 0, 1, 3);
+    s = recordSong(s, 0, 2, 3);
+    expect(isStepDone(s, 0)).toBe(true);
+    expect(nextPlace(s, 'disco_club')).toEqual({ step: 1, song: 0 });
+  });
+
+  it('replaying an old song does not move you backwards', () => {
+    let s = recordSong(emptySave(), 0, 0, 3);
+    s = recordSong(s, 0, 1, 3);
+    s = recordSong(s, 0, 0, 2); // replay song 1
+    expect(nextPlace(s, 'disco_club')).toEqual({ step: 0, song: 2 });
+  });
+
+  it('keeps the best stars', () => {
+    let s = recordSong(emptySave(), 0, 0, 3);
+    s = recordSong(s, 0, 0, 1);
+    expect(s.stars['0-0']).toBe(3);
+  });
+
+  it('does not change the old save (makes a new one)', () => {
+    const before = emptySave();
+    recordSong(before, 0, 0, 3);
+    expect(before.songsDone).toEqual({});
+  });
+
+  it('finishing Disco Club unlocks Pizza Rock', () => {
+    const s = finishWorld(emptySave(), 'disco_club');
+    expect(isWorldDone(s, 'disco_club')).toBe(true);
+    expect(unlockedWorlds(s)).toEqual(['disco_club', 'pizza_rock']);
+    expect(nextPlace(s, 'pizza_rock')).toEqual({ step: 7, song: 0 });
+  });
+
+  it('a finished world starts again from its first step', () => {
+    const s = finishWorld(emptySave(), 'disco_club');
+    expect(nextPlace(s, 'disco_club')).toEqual({ step: 0, song: 0 });
+  });
+
+  it('world stars grow with progress', () => {
+    let s = emptySave();
+    expect(worldStars(s, 'disco_club')).toBe(0);
+    // Disco Club has 7 steps x 3 songs = 21 songs; 7 songs is one third
+    for (let i = 0; i < 7; i++) s = recordSong(s, Math.floor(i / 3), i % 3, 3);
+    expect(worldProgress(s, 'disco_club')).toBeCloseTo(1 / 3);
+    expect(worldStars(s, 'disco_club')).toBe(1);
+    expect(worldStars(finishWorld(s, 'disco_club'), 'disco_club')).toBe(3);
+  });
+
+  it('all six worlds unlock one after another', () => {
+    let s = emptySave();
+    for (const w of WORLD_ORDER) s = finishWorld(s, w);
+    expect(unlockedWorlds(s)).toEqual(WORLD_ORDER);
+    expect(WORLD_ORDER).toHaveLength(6);
+  });
+});
