@@ -14,7 +14,7 @@ import { FONT, MENU_PURPLE, drawVinylMenu, makeMenuButton, makeMenuRoot } from '
  *   Finger Guide    - on/off (takes effect once the finger guide is built)
  *   Show Keyboard   - on/off: hides the DJ keyboard in the levels
  *   Big Letters     - on/off: bigger letters in the star and bigger words
- *   Hand Color      - shows the color (its own screen comes later)
+ *   Hand Color      - opens the Hand Color picker
  * Plus a small "Hold to start over" button in the corner: hold it for
  * 3 seconds to forget all progress (settings are kept).
  */
@@ -183,7 +183,7 @@ export default class SettingsScene extends Phaser.Scene {
     });
   }
 
-  // ---------- Hand color (its own screen comes later) ----------
+  // ---------- Hand color: opens the Hand Color picker ----------
   private addHandColor(root: Phaser.GameObjects.Container, y: number, color: string) {
     root.add(
       this.add.text(728, y, 'Hand Color', { fontFamily: FONT, fontSize: '34px', fontStyle: '700', color: MENU_PURPLE }).setOrigin(0, 0.5),
@@ -194,12 +194,18 @@ export default class SettingsScene extends Phaser.Scene {
       .text(1186, y - 2, '›', { fontFamily: FONT, fontSize: '52px', fontStyle: '700', color: MENU_PURPLE })
       .setOrigin(0.5);
     root.add([swatch, arrow]);
-    const hit = this.add.zone(1150, y, 140, 60).setInteractive({ useHandCursor: true });
+    const hit = this.add.zone(1000, y, 440, 64).setInteractive({ useHandCursor: true });
     root.add(hit);
     hit.on('pointerdown', () => {
-      // TEMPORARY: the Hand Color screen isn't built yet
-      this.tweens.add({ targets: [swatch, arrow], x: '+=8', duration: 60, yoyo: true, repeat: 2 });
+      this.scene.launch('HandColorScene', { from: 'SettingsScene' });
+      this.scene.sleep();
     });
+    // When the picker closes, show the new color here
+    const onWake = () => {
+      swatch.setFillStyle(Phaser.Display.Color.HexStringToColor(getSave(this).settings.handColor).color);
+    };
+    this.events.on(Phaser.Scenes.Events.WAKE, onWake);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off(Phaser.Scenes.Events.WAKE, onWake));
   }
 
   // ---------- Hold to start over (bottom right corner) ----------

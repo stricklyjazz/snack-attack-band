@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { FINGERS, type Zone } from './newKeys';
+import { ensureHandTextures, preloadHands } from './handColor';
 
 /*
  * Snack Attack Band - the Finger Guide.
@@ -9,8 +10,9 @@ import { FINGERS, type Zone } from './newKeys';
  * it, and Chip says which finger to use. It pops up over the level when the
  * player needs help, and hides again once the right key is typed.
  *
- *   const guide = new FingerGuide(this, root);   // root = the 1920x1080 container
- *   guide.preload(this)                          // (static) in the scene's preload
+ *   FingerGuide.preload(this);                   // in the scene's preload
+ *   const guide = new FingerGuide(this, root, '#aa704c'); // root = the 1920x1080 container
+ *   guide.setColor('#78c3ff');                   // change the hand color
  *   guide.show('F');
  *   guide.pressAndHide();                        // after the right key was typed
  *
@@ -70,13 +72,7 @@ type FingerSprite = {
 export default class FingerGuide {
   /** Call this from the scene's preload(). */
   static preload(scene: Phaser.Scene) {
-    for (const side of ['L', 'R']) {
-      scene.load.image(`hand_${side}_base`, `hands/pieces_light/${side}_light_base.png`);
-    }
-    for (const p of [...LEFT, ...RIGHT]) {
-      const side = p.id[0].toUpperCase();
-      scene.load.image(`hand_${p.id}`, `hands/pieces_light/${side}_light_${p.id}.png`);
-    }
+    preloadHands(scene);
     scene.load.image('chip_idle', 'characters/chip/chip_idle.png');
   }
 
@@ -89,9 +85,13 @@ export default class FingerGuide {
   private current: string | null = null;
   private activeFinger: FingerSprite | null = null;
   showing = false;
+  private colorKey: (key: string) => string = (k) => k;
+  private palms: { img: Phaser.GameObjects.Image; side: string; cropH: number }[] = [];
+  private fingerKeys: Record<string, string> = {};
 
-  constructor(scene: Phaser.Scene, root: Phaser.GameObjects.Container) {
+  constructor(scene: Phaser.Scene, root: Phaser.GameObjects.Container, color: string) {
     this.scene = scene;
+    this.colorKey = ensureHandTextures(scene, color);
     this.layer = scene.add.container(0, 0);
     root.add(this.layer);
 
@@ -168,11 +168,12 @@ export default class FingerGuide {
 
   private addHand(parent: Phaser.GameObjects.Container, side: string, pieces: Piece[], at: { x: number; y: number }) {
     const s = HAND_SCALE;
-    const palm = this.scene.add.image(at.x, at.y, `hand_${side}_base`).setOrigin(0, 0).setScale(s);
+    const palm = this.scene.add.image(at.x, at.y, this.colorKey(`hand_${side}_base`)).setOrigin(0, 0).setScale(s);
     // show only the part of the palm above the bottom edge of the panel (minus the border)
     const visibleH = (PANEL.y + PANEL.h - 4 - at.y) / s;
     palm.setCrop(0, 0, palm.width, visibleH);
     parent.add(palm);
+    this.palms.push({ img: palm, side, cropH: visibleH });
     for (const p of pieces) {
       const tex = this.scene.textures.get(`hand_${p.id}`).getSourceImage() as HTMLImageElement;
       const w = tex.width;
@@ -180,7 +181,8 @@ export default class FingerGuide {
       // knuckle = bottom middle of the finger piece (2 px lower hides the seam)
       const knuckle = new Phaser.Math.Vector2(at.x + (p.x + w / 2) * s, at.y + (p.y + h + 2) * s);
       const tip = new Phaser.Math.Vector2(at.x + p.tipX * s, at.y + (p.y + 18) * s);
-      const img = this.scene.add.image(knuckle.x, knuckle.y, `hand_${p.id}`).setOrigin(0.5, 1).setScale(s);
+      const img = this.scene.add.image(knuckle.x, knuckle.y, this.colorKey(`hand_${p.id}`)).setOrigin(0.5, 1).setScale(s);
+      this.fingerKeys[p.id] = `hand_${p.id}`;
       parent.add(img);
       this.fingers[p.id] = { img, knuckle, tip };
     }
@@ -197,6 +199,16 @@ export default class FingerGuide {
     key.box.lineStyle(4, lit ? 0xfff2a8 : z.border, 1);
     key.box.strokeRoundedRect(-h, -h, KEY, KEY, 14);
     key.label.setColor(lit ? '#3c145a' : '#ffffff');
+  }
+
+  /** Change the hand color (Settings > Hand Color). */
+  setColor(hex: string) {
+    this.colorKey = ensureHandTextures(this.scene, hex);
+    for (const p of this.palms) {
+      p.img.setTexture(this.colorKey(`hand_${p.side}_base`));
+      p.img.setCrop(0, 0, p.img.width, p.cropH);
+    }
+    for (const [id, f] of Object.entries(this.fingers)) f.img.setTexture(this.colorKey(this.fingerKeys[id]));
   }
 
   /** Show the guide for one letter: light the key, stretch the finger, Chip explains. */

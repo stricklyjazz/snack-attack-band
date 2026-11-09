@@ -161,15 +161,19 @@ export default class LessonScene extends Phaser.Scene {
     this.addSongTag(root);
     this.addTarget(root);
     this.addPauseButton(root);
-    this.guide = new FingerGuide(this, root); // hidden until it's needed
+    this.guide = new FingerGuide(this, root, getSave(this).settings.handColor); // hidden until it's needed
 
     this.input.keyboard?.on('keydown', (e: KeyboardEvent) => this.onKey(e));
-    this.events.on(Phaser.Scenes.Events.RESUME, () => {
+    const onResume = () => {
       this.resumedAt = this.time.now;
       // Settings may have changed in the Pause menu (Big Letters takes effect next song)
       this.keyboard.setVisible(getSave(this).settings.showKeyboard);
       if (!getSave(this).settings.fingerGuide) this.guide.hide();
-    });
+      this.guide.setColor(getSave(this).settings.handColor);
+    };
+    this.events.on(Phaser.Scenes.Events.RESUME, onResume);
+    // remove it when this level closes, so a restarted level doesn't run the old one
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off(Phaser.Scenes.Events.RESUME, onResume));
     this.cameras.main.fadeIn(300, 0, 0, 0);
 
     // Review lessons start with a "REVIEW TIME!" banner
