@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import DJKeyboard from './DJKeyboard';
+import FingerGuide from './FingerGuide';
 import {
   COURSE,
   SONGS_PER_STEP,
@@ -30,8 +31,10 @@ import { getSave } from './save';
  * says "YES!", Chip cheers, then the Song complete screen opens.
  * (Sound comes later, designed together with you.)
  *
- * Settings used here: Show Keyboard (hides the DJ keyboard) and Big Letters
- * (bigger letter in the star and bigger words).
+ * Settings used here: Show Keyboard (hides the DJ keyboard), Big Letters
+ * (bigger letter in the star and bigger words) and Finger Guide: when it's
+ * on, a big keyboard with two hands pops up to show which finger to use
+ * after a wrong key or about 3 seconds without the right key.
  * Pause (or Esc) freezes the level and opens the Pause menu on top.
  *
  * Start it with:  this.scene.start('LessonScene', { step: 0, song: 0 })
@@ -56,6 +59,8 @@ export default class LessonScene extends Phaser.Scene {
   private starAt: number[] = [];
 
   private keyboard!: DJKeyboard;
+  private guide!: FingerGuide;
+  private helpTimer?: Phaser.Time.TimerEvent;
   private root!: Phaser.GameObjects.Container;
   private chip!: Phaser.GameObjects.Image;
   private chipSinging = false;
@@ -108,6 +113,7 @@ export default class LessonScene extends Phaser.Scene {
     for (const pose of ['idle', 'blink', 'sing_open', 'cheer']) {
       this.load.image(`chip_${pose}`, `characters/chip/chip_${pose}.png`);
     }
+    FingerGuide.preload(this);
   }
 
   create() {
@@ -155,12 +161,14 @@ export default class LessonScene extends Phaser.Scene {
     this.addSongTag(root);
     this.addTarget(root);
     this.addPauseButton(root);
+    this.guide = new FingerGuide(this, root); // hidden until it's needed
 
     this.input.keyboard?.on('keydown', (e: KeyboardEvent) => this.onKey(e));
     this.events.on(Phaser.Scenes.Events.RESUME, () => {
       this.resumedAt = this.time.now;
       // Settings may have changed in the Pause menu (Big Letters takes effect next song)
       this.keyboard.setVisible(getSave(this).settings.showKeyboard);
+      if (!getSave(this).settings.fingerGuide) this.guide.hide();
     });
     this.cameras.main.fadeIn(300, 0, 0, 0);
 
@@ -182,11 +190,15 @@ export default class LessonScene extends Phaser.Scene {
 
     if (typed === this.plan.letters[this.position]) {
       this.correct();
+    } else {
+      // Wrong key: no sound, no penalty. With Finger Guide on, show which finger to use.
+      this.offerHelp();
     }
-    // Wrong key: on purpose, nothing happens. The glowing key keeps waiting.
   }
 
   private correct() {
+    this.helpTimer?.remove();
+    this.guide.pressAndHide();
     this.changing = true;
     this.position++;
     this.starHop();
@@ -216,10 +228,24 @@ export default class LessonScene extends Phaser.Scene {
     this.keyboard.setTarget(letter);
     this.updateWord();
     this.changing = false;
+
+    // If the right key doesn't come within about 3 seconds, offer help
+    this.helpTimer?.remove();
+    this.helpTimer = this.time.delayedCall(3000, () => this.offerHelp());
+  }
+
+  /** Show the Finger Guide for the current letter (only if it's turned on in Settings). */
+  private offerHelp() {
+    if (this.finished || this.leaving || this.changing) return;
+    if (!getSave(this).settings.fingerGuide) return;
+    const letter = this.plan.letters[this.position];
+    if (letter) this.guide.show(letter);
   }
 
   private songDone() {
     this.finished = true;
+    this.helpTimer?.remove();
+    this.guide.hide();
     this.keyboard.setTarget(null);
     this.prompt.setText('You did it!');
     this.chip.setTexture('chip_cheer');
