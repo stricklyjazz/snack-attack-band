@@ -7,6 +7,7 @@ import {
   isWorldDone,
   nextPlace,
   recordSong,
+  startOver,
   unlockedWorlds,
   worldProgress,
   worldStars,
@@ -87,5 +88,15 @@ describe('save', () => {
     for (const w of WORLD_ORDER) s = finishWorld(s, w);
     expect(unlockedWorlds(s)).toEqual(WORLD_ORDER);
     expect(WORLD_ORDER).toHaveLength(6);
+  });
+
+  it('start over forgets progress but keeps settings', () => {
+    let s = finishWorld(emptySave(), 'disco_club');
+    s = { ...s, soundOn: false, settings: { ...s.settings, bigLetters: true } };
+    const fresh = startOver(s);
+    expect(unlockedWorlds(fresh)).toEqual(['disco_club']);
+    expect(nextPlace(fresh, 'disco_club')).toEqual({ step: 0, song: 0 });
+    expect(fresh.soundOn).toBe(false);
+    expect(fresh.settings.bigLetters).toBe(true);
   });
 });

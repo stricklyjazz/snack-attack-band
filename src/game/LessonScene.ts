@@ -10,6 +10,7 @@ import {
   type SongPlan,
   type Step,
 } from './newKeys';
+import { getSave } from './save';
 
 /*
  * Snack Attack Band - the level (gameplay) screen. Plays ONE song of a step.
@@ -28,6 +29,10 @@ import {
  * beams, floating disco-ball spots, confetti, a spotlight on Chip), the star
  * says "YES!", Chip cheers, then the Song complete screen opens.
  * (Sound comes later, designed together with you.)
+ *
+ * Settings used here: Show Keyboard (hides the DJ keyboard) and Big Letters
+ * (bigger letter in the star and bigger words).
+ * Pause (or Esc) freezes the level and opens the Pause menu on top.
  *
  * Start it with:  this.scene.start('LessonScene', { step: 0, song: 0 })
  */
@@ -66,6 +71,8 @@ export default class LessonScene extends Phaser.Scene {
   private finished = false;
   private changing = false; // true while one letter swaps to the next (or during the intro banner)
   private leaving = false;
+  private bigLetters = false;
+  private resumedAt = 0;
 
   constructor() {
     super('LessonScene');
@@ -93,6 +100,7 @@ export default class LessonScene extends Phaser.Scene {
     this.changing = false;
     this.leaving = false;
     this.chipSinging = false;
+    this.bigLetters = getSave(this).settings.bigLetters;
   }
 
   preload() {
@@ -140,6 +148,7 @@ export default class LessonScene extends Phaser.Scene {
 
     this.addChip(root);
     this.keyboard = new DJKeyboard(this, root);
+    this.keyboard.setVisible(getSave(this).settings.showKeyboard);
     this.addStars(root);
     this.addNotes(root);
     this.addLevelLabel(root);
@@ -148,6 +157,11 @@ export default class LessonScene extends Phaser.Scene {
     this.addPauseButton(root);
 
     this.input.keyboard?.on('keydown', (e: KeyboardEvent) => this.onKey(e));
+    this.events.on(Phaser.Scenes.Events.RESUME, () => {
+      this.resumedAt = this.time.now;
+      // Settings may have changed in the Pause menu (Big Letters takes effect next song)
+      this.keyboard.setVisible(getSave(this).settings.showKeyboard);
+    });
     this.cameras.main.fadeIn(300, 0, 0, 0);
 
     // Review lessons start with a "REVIEW TIME!" banner
@@ -216,7 +230,7 @@ export default class LessonScene extends Phaser.Scene {
     // The star says YES! and spins
     this.targetLetter.setText('YES!').setFontSize(96).setScale(0.3).setAlpha(1);
     this.tweens.add({ targets: this.targetLetter, scale: 1, duration: 350, ease: 'Back.easeOut' });
-    this.tweens.add({ targets: this.target, angle: 360, scale: 1.15, duration: 800, ease: 'Cubic.easeOut' });
+    this.tweens.add({ targets: this.target, angle: 360, scale: this.bigLetters ? 1.25 : 1.15, duration: 800, ease: 'Cubic.easeOut' });
     this.burstSparkles(1300, 250);
 
     // After a short cheer, show the "SONG COMPLETE!" screen
@@ -542,9 +556,10 @@ export default class LessonScene extends Phaser.Scene {
     const star = this.add.graphics();
     star.fillStyle(YELLOW, 1);
     star.fillPoints(this.starPoints(180, 100), true);
+    if (this.bigLetters) this.target.setScale(1.12); // a bigger star for big letters
 
     this.targetLetter = this.add
-      .text(0, 14, '', { fontFamily: FONT, fontSize: '150px', fontStyle: '700', color: NAVY_TEXT })
+      .text(0, 14, '', { fontFamily: FONT, fontSize: this.bigLetters ? '190px' : '150px', fontStyle: '700', color: NAVY_TEXT })
       .setOrigin(0.5);
     this.target.add([glow, star, this.targetLetter]);
     root.add(this.target);
@@ -566,7 +581,7 @@ export default class LessonScene extends Phaser.Scene {
     if (this.plan.kind === 'words') {
       const style = {
         fontFamily: FONT,
-        fontSize: '64px',
+        fontSize: this.bigLetters ? '88px' : '64px',
         fontStyle: '700',
         stroke: '#12082d',
         strokeThickness: 8,
@@ -593,7 +608,7 @@ export default class LessonScene extends Phaser.Scene {
     this.tweens.add({
       targets: this.target,
       angle: { from: -12, to: 0 },
-      scale: { from: 1.15, to: 1 },
+      scale: { from: this.bigLetters ? 1.28 : 1.15, to: this.bigLetters ? 1.12 : 1 },
       duration: 260,
       ease: 'Back.easeOut',
     });
@@ -622,14 +637,11 @@ export default class LessonScene extends Phaser.Scene {
   }
 
   private pause() {
-    // TEMPORARY: the Pause menu isn't built yet, so for now Pause goes
-    // back to the World picker.
-    if (this.leaving) return;
-    this.leaving = true;
-    this.cameras.main.fadeOut(250, 0, 0, 0);
-    this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
-      this.scene.start('WorldPickerScene');
-    });
+    // Freeze this level and open the Pause menu on top of it
+    if (this.leaving || this.finished) return;
+    if (this.time.now - this.resumedAt < 300) return; // the Esc that closed the menu
+    this.scene.launch('PauseScene', { step: this.stepIndex, song: this.songNumber });
+    this.scene.pause();
   }
 }
 

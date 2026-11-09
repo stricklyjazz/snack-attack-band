@@ -14,15 +14,34 @@ import { COURSE, SONGS_PER_STEP } from './newKeys';
  * with the data you give them), so they are easy to test in save.test.ts.
  */
 
+export type Settings = {
+  music: number; // 0 to 1
+  sounds: number; // 0 to 1
+  fingerGuide: boolean;
+  showKeyboard: boolean;
+  bigLetters: boolean;
+  handColor: string; // like '#aa704c'
+};
+
 export type SaveData = {
   version: 1;
   songsDone: Record<string, number>; // step index -> how many of its 3 songs are done (0-3)
   stars: Record<string, number>; // "step-song" -> best stars for that song (0-3)
   soundOn: boolean;
+  settings: Settings;
 };
 
+export function defaultSettings(): Settings {
+  return { music: 0.8, sounds: 0.6, fingerGuide: true, showKeyboard: true, bigLetters: false, handColor: '#aa704c' };
+}
+
 export function emptySave(): SaveData {
-  return { version: 1, songsDone: {}, stars: {}, soundOn: true };
+  return { version: 1, songsDone: {}, stars: {}, soundOn: true, settings: defaultSettings() };
+}
+
+/** Start over: forget all progress, but keep the settings and sound choice. */
+export function startOver(save: SaveData): SaveData {
+  return { ...emptySave(), soundOn: save.soundOn, settings: { ...save.settings } };
 }
 
 // ======================= Worlds in order =======================
@@ -125,7 +144,9 @@ export async function loadSave(): Promise<SaveData> {
     });
     db.close();
     if (data && typeof data === 'object' && (data as SaveData).version === 1) {
-      return { ...emptySave(), ...(data as SaveData) };
+      const saved = data as SaveData;
+      // Fill in anything an older save doesn't have yet (like settings)
+      return { ...emptySave(), ...saved, settings: { ...defaultSettings(), ...(saved.settings ?? {}) } };
     }
   } catch (err) {
     console.warn('Could not load the save, starting fresh.', err);

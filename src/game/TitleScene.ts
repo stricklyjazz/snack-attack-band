@@ -288,16 +288,11 @@ export default class TitleScene extends Phaser.Scene {
 
   private addSettingsButton(root: Phaser.GameObjects.Container) {
     const { pill } = this.makePill(1765, 68, 'Settings');
-    // The Settings screen is a later milestone. For now it just wiggles.
+    // Settings opens on top of the title screen, which waits underneath
     pill.on('pointerdown', () => {
-      this.tweens.add({
-        targets: pill,
-        angle: { from: -4, to: 4 },
-        duration: 70,
-        yoyo: true,
-        repeat: 2,
-        onComplete: () => pill.setAngle(0),
-      });
+      if (this.starting) return;
+      this.scene.launch('SettingsScene', { from: 'TitleScene' });
+      this.scene.pause();
     });
     root.add(pill);
   }

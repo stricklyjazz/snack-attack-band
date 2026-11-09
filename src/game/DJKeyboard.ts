@@ -7,6 +7,7 @@ import Phaser from 'phaser';
  *   const kb = new DJKeyboard(this, root);   // root = the 1920x1080 container
  *   kb.setTarget('F');                       // only this key glows yellow ("press me!")
  *   kb.press('F');                           // flash a key (when it's typed)
+ *   kb.setVisible(false);                    // hide it (Settings > Show Keyboard OFF)
  *
  * All other keys stay dim, as designed.
  */
@@ -50,6 +51,7 @@ export default class DJKeyboard {
   private ring: Phaser.GameObjects.Graphics;
   private ringTween?: Phaser.Tweens.Tween;
   private target: string | null = null;
+  private parts: (Phaser.GameObjects.Graphics | Phaser.GameObjects.Container)[] = [];
 
   constructor(scene: Phaser.Scene, root: Phaser.GameObjects.Container) {
     this.scene = scene;
@@ -61,6 +63,7 @@ export default class DJKeyboard {
     panel.lineStyle(4, 0xffffff, 1);
     panel.strokeRoundedRect(PANEL_X, PANEL_Y, PANEL_W, PANEL_H, 40);
     root.add(panel);
+    this.parts.push(panel);
 
     for (const row of ROWS) {
       row.keys.split('').forEach((k, i) => this.makeKey(root, k, row.x + i * STEP, row.y));
@@ -73,6 +76,7 @@ export default class DJKeyboard {
     space.lineStyle(3, KEY_BORDER, 1);
     space.strokeRoundedRect(SPACE.x - SPACE.w / 2, SPACE.y - SPACE.h / 2, SPACE.w, SPACE.h, 12);
     root.add(space);
+    this.parts.push(space);
 
     // Soft pulsing yellow glow behind the target key
     this.ring = scene.add.graphics();
@@ -95,6 +99,7 @@ export default class DJKeyboard {
       .setOrigin(0.5);
     box.add([frame, face, label]);
     root.add(box);
+    this.parts.push(box);
     this.keys[k] = { box, face, frame, label, lesson: false };
     this.drawKey(k, false);
   }
@@ -130,6 +135,12 @@ export default class DJKeyboard {
       this.keys[k].lesson = lessonKeys.includes(k);
       this.drawKey(k, false);
     }
+  }
+
+  /** Show or hide the whole keyboard. */
+  setVisible(visible: boolean) {
+    for (const p of this.parts) p.setVisible(visible);
+    if (visible && !this.target) this.ring.setVisible(false);
   }
 
   /** Make one key glow yellow (or pass null so no key glows). */
