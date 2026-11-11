@@ -9,7 +9,8 @@ import Phaser from 'phaser';
  * B still jumps straight to the boss.
  *
  * None of these jumps change the save by themselves (playing a song or
- * beating the boss after the jump saves as usual).
+ * beating the boss after the jump saves as usual; naming a Snackimal in the
+ * pop-up saves its name).
  */
 
 const FONT = 'Poppins, "Arial Rounded MT Bold", Arial, sans-serif';
@@ -29,6 +30,7 @@ const JUMPS: Jump[] = [
   { key: '8', label: 'NEW BAND MEMBER! (Dottie)', scene: 'NewMemberScene', data: { world: 'disco_club' } },
   { key: '9', label: 'Pizza Rock NEW KEYS! (Lesson 6)', scene: 'NewKeysScene', data: { step: 7 } },
   { key: '0', label: 'MEET THE BAND', scene: 'MeetBandScene', data: { from: 'TitleScene' } },
+  { key: 'S', label: 'NEW SNACKIMAL! pop-up (F and J)', scene: 'SnackimalPopupScene', data: { letters: ['F', 'J'], from: 'TitleScene' } },
 ];
 
 /** Add the test menu to a scene (call it only when import.meta.env.DEV). */
@@ -99,7 +101,7 @@ export function addTestJumpMenu(scene: Phaser.Scene) {
   kb?.on('keydown-B', () => go(JUMPS[5]));
   kb?.on('keydown', (e: KeyboardEvent) => {
     if (!panel.visible) return;
-    const j = JUMPS.find((x) => x.key === e.key);
+    const j = JUMPS.find((x) => x.key === e.key.toUpperCase());
     if (j) go(j);
   });
 }

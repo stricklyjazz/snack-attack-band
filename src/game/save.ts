@@ -29,6 +29,7 @@ export type SaveData = {
   songsDone: Record<string, number>; // step index -> how many of its 3 songs are done (0-3)
   stars: Record<string, number>; // "step-song" -> best stars for that song (0-3)
   bossesBeaten: string[]; // worlds whose boss is beaten, like ['disco_club']
+  nicknames: Record<string, string>; // Snackimal names the player typed, like { F: 'Foxy' }
   soundOn: boolean;
   settings: Settings;
 };
@@ -38,7 +39,7 @@ export function defaultSettings(): Settings {
 }
 
 export function emptySave(): SaveData {
-  return { version: 1, songsDone: {}, stars: {}, bossesBeaten: [], soundOn: true, settings: defaultSettings() };
+  return { version: 1, songsDone: {}, stars: {}, bossesBeaten: [], nicknames: {}, soundOn: true, settings: defaultSettings() };
 }
 
 /** Start over: forget all progress, but keep the settings and sound choice. */

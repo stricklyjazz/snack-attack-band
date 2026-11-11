@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { COURSE, SONGS_PER_STEP, lessonByNumber, stepKeys, type Step } from './newKeys';
 import { bossOf } from './boss';
+import { newlyEarned } from './snackimals';
 import { WORLD_ORDER, bossWaiting, getSave, isWorldDone, recordSong, updateSave } from './save';
 
 const WORLD_NAMES: Record<string, string> = {
@@ -63,6 +64,7 @@ export default class SongCompleteScene extends Phaser.Scene {
   private stars = 3;
   private notesPlayed = 0;
   private worldJustFinished = false;
+  private newSnackimals: string[] = [];
   private leaving = false;
 
   constructor() {
@@ -79,9 +81,12 @@ export default class SongCompleteScene extends Phaser.Scene {
 
     // Save this song (automatically, every time)
     const world = this.step.world;
-    const wasDone = isWorldDone(getSave(this), world);
+    const before = getSave(this);
+    const wasDone = isWorldDone(before, world);
     const after = updateSave(this, (save) => recordSong(save, this.stepIndex, this.songNumber, this.stars));
     this.worldJustFinished = !wasDone && isWorldDone(after, world);
+    // Finished a lesson? Its letters' Snackimals are earned (F and J after Lesson 1)
+    this.newSnackimals = newlyEarned(before, after);
   }
 
   preload() {
@@ -125,6 +130,19 @@ export default class SongCompleteScene extends Phaser.Scene {
     this.addButtons(root);
 
     this.cameras.main.fadeIn(300, 0, 0, 0);
+
+    // New Snackimals? Show the "NEW SNACKIMAL!" pop-up on top after a moment
+    if (this.newSnackimals.length > 0) {
+      this.time.delayedCall(1300, () => {
+        if (this.leaving) return;
+        this.scene.launch('SnackimalPopupScene', {
+          letters: this.newSnackimals,
+          from: 'SongCompleteScene',
+          world: this.step.world,
+        });
+        this.scene.pause();
+      });
+    }
   }
 
   // ---------- Falling confetti (behind the panel) ----------
