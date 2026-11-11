@@ -1,0 +1,298 @@
+import Phaser from 'phaser';
+import { bossOf, type Boss } from './boss';
+
+/*
+ * Snack Attack Band - "YOU BEAT BRAIN FREEZE!" (right after a boss concert).
+ *
+ * - Pink banner at the top.
+ * - Chip on the left celebrating (pose swaps on the beat, no bouncing).
+ * - Brain Freeze in a spotlight, sitting dizzy, wobbling: "I'll be back!"
+ * - A "?" prize star on the right, glowing and twinkling: "He dropped a prize!"
+ * - "Collect prize" (or Enter): the star spins and flies to the middle, then
+ *   the "NEW BAND MEMBER!" screen. (The prize becomes a mystery Snackimal later.)
+ * - Esc: back to the stages.
+ *
+ * Start it with:  this.scene.start('BossDefeatedScene', { world: 'disco_club' })
+ */
+
+const DESIGN_W = 1920;
+const DESIGN_H = 1080;
+const FONT = 'Poppins, "Arial Rounded MT Bold", Arial, sans-serif';
+const YELLOW = 0xffd633;
+const PINK = 0xff4f9a;
+const NAVY_TEXT = '#3c145a';
+
+const PRIZE = { x: 1650, y: 640 };
+const DANCE = [
+  { pose: 'cheer', flip: false },
+  { pose: 'dab', flip: false },
+  { pose: 'cheer', flip: false },
+  { pose: 'dab', flip: true },
+];
+const BEAT_MS = 450;
+
+type Data = { world?: string };
+
+export default class BossDefeatedScene extends Phaser.Scene {
+  private world = 'disco_club';
+  private boss!: Boss;
+  private root!: Phaser.GameObjects.Container;
+  private prize!: Phaser.GameObjects.Container;
+  private prizeLabel!: Phaser.GameObjects.Text;
+  private twinkles: Phaser.GameObjects.Graphics[] = [];
+  private leaving = false;
+
+  constructor() {
+    super('BossDefeatedScene');
+  }
+
+  init(data: Data) {
+    this.world = data?.world && bossOf(data.world) ? data.world : 'disco_club';
+    this.boss = bossOf(this.world)!;
+    this.twinkles = [];
+    this.leaving = false;
+  }
+
+  preload() {
+    this.load.image(`stage_${this.world}`, `backgrounds/${this.world}.png`);
+    for (const pose of ['cheer', 'dab']) this.load.image(`chip_${pose}`, `characters/chip/chip_${pose}.png`);
+    const id = this.boss.id;
+    this.load.image(`${id}_defeated`, `characters/${id}/${id}_defeated.png`);
+  }
+
+  create() {
+    document.fonts
+      .load('700 48px Poppins')
+      .catch(() => undefined)
+      .finally(() => this.buildScreen());
+  }
+
+  private buildScreen() {
+    const W = this.scale.width;
+    const H = this.scale.height;
+    const bg = this.add.image(W / 2, H / 2, `stage_${this.world}`);
+    bg.setScale(Math.max(W / bg.width, H / bg.height));
+    // The party is over: the stage is a little darker
+    this.add.rectangle(W / 2, H / 2, W, H, 0x0a0420, 0.48);
+
+    const fit = Math.min(W / DESIGN_W, H / DESIGN_H);
+    this.root = this.add.container((W - DESIGN_W * fit) / 2, (H - DESIGN_H * fit) / 2);
+    this.root.setScale(fit);
+    const root = this.root;
+
+    this.addSpotlight(root);
+    this.addVillain(root);
+    this.addBubble(root);
+    this.addChip(root);
+    this.addPrize(root);
+    this.addBanner(root);
+    this.addButton(root);
+
+    this.input.keyboard?.on('keydown-ESC', () => this.goTo('WorldPickerScene'));
+    this.cameras.main.fadeIn(300, 0, 0, 0);
+  }
+
+  // ---------- Pieces ----------
+
+  private addBanner(root: Phaser.GameObjects.Container) {
+    const t = this.add
+      .text(0, 2, `YOU BEAT ${this.boss.name.toUpperCase()}!`, {
+        fontFamily: FONT,
+        fontSize: '56px',
+        fontStyle: '700',
+        color: '#ffffff',
+      })
+      .setOrigin(0.5);
+    const w = Math.max(794, t.width + 120);
+    const h = 112;
+    const g = this.add.graphics();
+    g.fillStyle(PINK, 1);
+    g.fillRoundedRect(-w / 2, -h / 2, w, h, h / 2);
+    g.lineStyle(6, 0xffffff, 1);
+    g.strokeRoundedRect(-w / 2, -h / 2, w, h, h / 2);
+    const banner = this.add.container(960, 108, [g, t]);
+    root.add(banner);
+    banner.setScale(0);
+    this.tweens.add({ targets: banner, scale: 1, duration: 450, ease: 'Back.easeOut', delay: 150 });
+  }
+
+  /** A wide, soft blue spotlight glow behind Brain Freeze. */
+  private addSpotlight(root: Phaser.GameObjects.Container) {
+    const g = this.add.graphics();
+    for (let r = 440; r > 60; r -= 20) {
+      g.fillStyle(0x8fb6ff, 0.045);
+      g.fillEllipse(1080, 540, r * 1.7, r * 2.1);
+    }
+    g.setBlendMode(Phaser.BlendModes.ADD);
+    root.add(g);
+  }
+
+  private addVillain(root: Phaser.GameObjects.Container) {
+    const v = this.add.image(1100, 895, `${this.boss.id}_defeated`).setOrigin(0.5, 1);
+    v.setScale(545 / v.height);
+    root.add(v);
+    // Dizzy wobble
+    this.tweens.add({ targets: v, angle: { from: -3, to: 3 }, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+  }
+
+  private addBubble(root: Phaser.GameObjects.Container) {
+    const b = this.add.container(1450, 268);
+    const w = 390;
+    const h = 96;
+    const g = this.add.graphics();
+    g.fillStyle(0x2c105a, 1); // dark edge
+    g.fillRoundedRect(-w / 2 - 4, -h / 2 - 4, w + 8, h + 8, 46);
+    g.fillTriangle(-150, 40, -90, 40, -224, 132);
+    g.fillStyle(0xffffff, 1);
+    g.fillRoundedRect(-w / 2, -h / 2, w, h, 42);
+    g.fillTriangle(-146, 36, -96, 36, -218, 124);
+    const t = this.add
+      .text(0, 2, "I'll be back!", { fontFamily: FONT, fontSize: '42px', fontStyle: '700', color: NAVY_TEXT })
+      .setOrigin(0.5);
+    b.add([g, t]);
+    root.add(b);
+    b.setScale(0);
+    this.tweens.add({ targets: b, scale: 1, duration: 350, ease: 'Back.easeOut', delay: 900 });
+  }
+
+  /** Chip celebrates: one pose per beat (no bouncing). */
+  private addChip(root: Phaser.GameObjects.Container) {
+    const chip = this.add.image(440, 1020, 'chip_cheer').setOrigin(0.5, 1);
+    chip.setScale(510 / chip.height);
+    root.add(chip);
+    let beat = 0;
+    const next = () => {
+      const move = DANCE[beat % DANCE.length];
+      chip.setTexture(`chip_${move.pose}`).setFlipX(move.flip);
+      beat++;
+      this.time.delayedCall(BEAT_MS, next);
+    };
+    next();
+  }
+
+  private addPrize(root: Phaser.GameObjects.Container) {
+    this.prize = this.add.container(PRIZE.x, PRIZE.y);
+    const glow = this.add.graphics();
+    for (let r = 130; r > 70; r -= 10) {
+      glow.fillStyle(YELLOW, 0.07);
+      glow.fillCircle(0, 0, r);
+    }
+    const star = this.add.graphics();
+    star.fillStyle(0xfff1a8, 1); // pale edge
+    star.fillPoints(this.starPoints(82, 40), true);
+    star.fillStyle(YELLOW, 1);
+    star.fillPoints(this.starPoints(74, 35), true);
+    const q = this.add
+      .text(0, 8, '?', { fontFamily: FONT, fontSize: '72px', fontStyle: '700', color: NAVY_TEXT })
+      .setOrigin(0.5);
+    this.prize.add([glow, star, q]);
+    root.add(this.prize);
+    this.tweens.add({ targets: glow, alpha: { from: 0.5, to: 1 }, duration: 700, yoyo: true, repeat: -1 });
+    this.tweens.add({ targets: this.prize, y: PRIZE.y - 14, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+
+    // Twinkles around it
+    const spots = [
+      [-100, -82, 14],
+      [105, -62, 12],
+      [-90, 85, 11],
+      [90, 92, 14],
+    ];
+    spots.forEach(([dx, dy, s], i) => {
+      const g = this.add.graphics({ x: PRIZE.x + dx, y: PRIZE.y + dy });
+      g.fillStyle(0xffffff, 1);
+      g.fillPoints(
+        [0, 1, 2, 3, 4, 5, 6, 7].map((k) => {
+          const r = k % 2 === 0 ? s : s * 0.25;
+          const a = -Math.PI / 2 + (k * Math.PI) / 4;
+          return new Phaser.Math.Vector2(Math.cos(a) * r, Math.sin(a) * r);
+        }),
+        true,
+      );
+      root.add(g);
+      this.twinkles.push(g);
+      this.tweens.add({ targets: g, alpha: 0.2, scale: 0.6, duration: 600, delay: i * 250, yoyo: true, repeat: -1 });
+    });
+
+    this.prizeLabel = this.add
+      .text(PRIZE.x, 775, 'He dropped a prize!', {
+        fontFamily: FONT,
+        fontSize: '32px',
+        fontStyle: '700',
+        color: '#ffffff',
+        stroke: '#12082d',
+        strokeThickness: 6,
+      })
+      .setOrigin(0.5);
+    root.add(this.prizeLabel);
+  }
+
+  private addButton(root: Phaser.GameObjects.Container) {
+    const w = 440;
+    const h = 100;
+    const btn = this.add.container(960, 978);
+    const g = this.add.graphics();
+    g.fillStyle(YELLOW, 1);
+    g.fillRoundedRect(-w / 2, -h / 2, w, h, h / 2);
+    g.lineStyle(5, 0xffffff, 1);
+    g.strokeRoundedRect(-w / 2, -h / 2, w, h, h / 2);
+    const t = this.add
+      .text(0, 1, 'Collect prize', { fontFamily: FONT, fontSize: '46px', fontStyle: '700', color: NAVY_TEXT })
+      .setOrigin(0.5);
+    btn.add([g, t]);
+    btn.setSize(w, h);
+    btn.setInteractive({ useHandCursor: true });
+    btn.on('pointerdown', () => this.collect());
+    root.add(btn);
+    this.tweens.add({ targets: btn, scale: 1.04, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    this.input.keyboard?.on('keydown-ENTER', () => this.collect());
+    this.input.keyboard?.on('keydown-SPACE', () => this.collect());
+  }
+
+  // ---------- Collect the prize ----------
+
+  private collect() {
+    if (this.leaving) return;
+    this.leaving = true;
+    this.tweens.killTweensOf(this.prize);
+    this.prizeLabel.setVisible(false);
+    for (const g of this.twinkles) g.setVisible(false);
+    this.root.bringToTop(this.prize);
+    // The star spins, flies to the middle and grows, then a white flash
+    this.tweens.add({
+      targets: this.prize,
+      x: 960,
+      y: 520,
+      angle: 720,
+      scale: 2.6,
+      duration: 900,
+      ease: 'Cubic.easeInOut',
+      onComplete: () => {
+        this.cameras.main.flash(250, 255, 255, 255);
+        this.time.delayedCall(250, () => {
+          this.cameras.main.fadeOut(300, 0, 0, 0);
+          this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+            // TEMPORARY: back to the stages until the NEW BAND MEMBER screen exists (piece 3)
+            this.scene.start('WorldPickerScene');
+          });
+        });
+      },
+    });
+  }
+
+  private goTo(sceneKey: string, data?: object) {
+    if (this.leaving) return;
+    this.leaving = true;
+    this.cameras.main.fadeOut(300, 0, 0, 0);
+    this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start(sceneKey, data));
+  }
+
+  private starPoints(outer: number, inner: number) {
+    const pts: Phaser.Math.Vector2[] = [];
+    for (let k = 0; k < 10; k++) {
+      const r = k % 2 === 0 ? outer : inner;
+      const a = -Math.PI / 2 + (k * Math.PI) / 5;
+      pts.push(new Phaser.Math.Vector2(Math.cos(a) * r, Math.sin(a) * r));
+    }
+    return pts;
+  }
+}

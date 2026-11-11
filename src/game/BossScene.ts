@@ -17,7 +17,7 @@ import { beatBoss, getSave, updateSave } from './save';
  * - Wrong key: he teases (taunt pose). No penalty, no losing. He just waits.
  * - Finger Guide works here too (when it's on in Settings).
  * When his health is gone: he melts down (defeated pose), confetti, the star
- * says "YES!", then the "YOU BEAT BRAIN FREEZE!" screen opens.
+ * says "YES!", then the "YOU BEAT BRAIN FREEZE!" screen opens (BossDefeatedScene).
  * (Sound comes later, designed together with you.)
  *
  * Start it with:  this.scene.start('BossScene', { world: 'disco_club' })
@@ -487,9 +487,7 @@ export default class BossScene extends Phaser.Scene {
       this.leaving = true;
       this.cameras.main.fadeOut(300, 0, 0, 0);
       this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
-        // TEMPORARY: back to the stages until the "YOU BEAT BRAIN FREEZE!"
-        // screen is built (that's the next piece).
-        this.scene.start('WorldPickerScene');
+        this.scene.start('BossDefeatedScene', { world: this.world });
       });
     });
   }
