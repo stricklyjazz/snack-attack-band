@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { COURSE } from './newKeys';
-import { getSave, nextPlace, unlockedWorlds, worldStars } from './save';
+import { bossWaiting, getSave, nextPlace, unlockedWorlds, worldStars } from './save';
 
 /*
  * Snack Attack Band - World picker ("CHOOSE YOUR STAGE")
@@ -375,6 +375,11 @@ export default class WorldPickerScene extends Phaser.Scene {
     // Continue where you left off in this world (the save remembers).
     // A lesson's first song starts with the "NEW KEYS!" intro; everything
     // else goes straight to the song.
+    // Every song done but the boss still waiting? Then it's boss time.
+    if (bossWaiting(getSave(this), world.id)) {
+      this.goTo('BossScene', { world: world.id });
+      return;
+    }
     const { step: index, song } = nextPlace(getSave(this), world.id);
     const step = COURSE[index];
     if (!step) this.goTo('StageScene', { world: world.id });

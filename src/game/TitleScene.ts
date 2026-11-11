@@ -224,6 +224,16 @@ export default class TitleScene extends Phaser.Scene {
     // It's a typing game, so Enter or Space also presses PLAY
     this.input.keyboard?.on('keydown-ENTER', () => this.pressPlay(button));
     this.input.keyboard?.on('keydown-SPACE', () => this.pressPlay(button));
+
+    // TESTING SHORTCUT (only while running "npm run dev", never in the real game):
+    // press B on the title screen to jump straight to the Brain Freeze boss.
+    if (import.meta.env.DEV) {
+      this.input.keyboard?.on('keydown-B', () => {
+        if (this.starting) return;
+        this.starting = true;
+        this.scene.start('BossScene', { world: 'disco_club' });
+      });
+    }
   }
 
   private pressPlay(button: Phaser.GameObjects.Container) {

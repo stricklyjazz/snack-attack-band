@@ -85,7 +85,7 @@ export function keysLearnedBy(n: number): string[] {
  * - Otherwise `mainShare` of the letters come from `main`, the rest from `extra`.
  * - The same letter never comes 3 times in a row.
  */
-function makeLetters(
+export function makeLetters(
   main: string[],
   extra: string[],
   length: number,
@@ -128,8 +128,8 @@ export function makeSong(lessonNumber: number, length = 10, random: () => number
 
 /*
  * The whole game in order. Each world is a few lessons with review lessons
- * in between. (After a world's last step will come the Brain Freeze boss
- * and the new band member, once those screens are built.)
+ * in between. After a world's last step comes its boss (see boss.ts)
+ * and then the new band member.
  */
 export type Step =
   | { kind: 'lesson'; world: string; lesson: number }

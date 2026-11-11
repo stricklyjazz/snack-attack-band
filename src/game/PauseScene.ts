@@ -16,7 +16,8 @@ import {
  *
  * It opens ON TOP of the level, which stays frozen underneath:
  *   this.scene.pause();
- *   this.scene.launch('PauseScene', { step, song });
+ *   this.scene.launch('PauseScene', { step, song });                  // from a level
+ *   this.scene.launch('PauseScene', { from: 'BossScene', world });    // from a boss concert
  *
  * Keep Playing (or Esc) -> back to the level, right where it stopped
  * Start Song Over       -> the same song from the beginning
@@ -25,11 +26,13 @@ import {
  * No Quit button, on purpose.
  */
 
-type Data = { step?: number; song?: number };
+type Data = { step?: number; song?: number; from?: string; world?: string };
 
 export default class PauseScene extends Phaser.Scene {
   private stepIndex = 0;
   private songNumber = 0;
+  private from = 'LessonScene'; // the scene that is paused underneath
+  private world = 'disco_club';
   private leaving = false;
 
   constructor() {
@@ -39,6 +42,8 @@ export default class PauseScene extends Phaser.Scene {
   init(data: Data) {
     this.stepIndex = data?.step ?? 0;
     this.songNumber = data?.song ?? 0;
+    this.from = data?.from ?? 'LessonScene';
+    this.world = data?.world ?? 'disco_club';
     this.leaving = false;
   }
 
@@ -90,15 +95,16 @@ export default class PauseScene extends Phaser.Scene {
   private keepPlaying() {
     if (this.leaving) return;
     this.leaving = true;
-    this.scene.resume('LessonScene');
+    this.scene.resume(this.from);
     this.scene.stop();
   }
 
   private startSongOver() {
     if (this.leaving) return;
     this.leaving = true;
-    this.scene.stop('LessonScene');
-    this.scene.start('LessonScene', { step: this.stepIndex, song: this.songNumber });
+    this.scene.stop(this.from);
+    if (this.from === 'BossScene') this.scene.start('BossScene', { world: this.world });
+    else this.scene.start('LessonScene', { step: this.stepIndex, song: this.songNumber });
   }
 
   private openSettings() {
@@ -110,7 +116,7 @@ export default class PauseScene extends Phaser.Scene {
   private backToWorlds() {
     if (this.leaving) return;
     this.leaving = true;
-    this.scene.stop('LessonScene');
+    this.scene.stop(this.from);
     this.scene.start('WorldPickerScene');
   }
 }

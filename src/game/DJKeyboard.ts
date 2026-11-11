@@ -8,6 +8,7 @@ import Phaser from 'phaser';
  *   kb.setTarget('F');                       // only this key glows yellow ("press me!")
  *   kb.press('F');                           // flash a key (when it's typed)
  *   kb.setVisible(false);                    // hide it (Settings > Show Keyboard OFF)
+ *   kb.setFrozen(true);                      // boss concert: keys become ice blocks
  *
  * All other keys stay dim, as designed.
  */
@@ -22,6 +23,10 @@ const KEY_TEXT = '#c8b9f0';
 const KEY_PRESSED = 0x8a5ce0;
 const YELLOW = 0xffd633;
 const NAVY_TEXT = '#3c145a';
+const ICE_FILL = 0xd3effb;
+const ICE_PRESSED = 0xffffff;
+const ICE_BORDER = 0x9ed6ee;
+const ICE_SHINE = 0x8cc6e0;
 
 // Panel and key layout (mockup pixels)
 const PANEL_X = 1015;
@@ -51,6 +56,7 @@ export default class DJKeyboard {
   private ring: Phaser.GameObjects.Graphics;
   private ringTween?: Phaser.Tweens.Tween;
   private target: string | null = null;
+  private frozen = false;
   private parts: (Phaser.GameObjects.Graphics | Phaser.GameObjects.Container)[] = [];
 
   constructor(scene: Phaser.Scene, root: Phaser.GameObjects.Container) {
@@ -119,8 +125,24 @@ export default class DJKeyboard {
       p.face.fillRoundedRect(-h, -h, KEY, KEY, 12);
       p.face.lineStyle(4, 0xffffff, 1);
       p.face.strokeRoundedRect(-h + 4, -h + 4, KEY - 8, KEY - 8, 10);
-      p.label.setColor(NAVY_TEXT);
+      p.label.setColor(NAVY_TEXT).setVisible(true);
+    } else if (this.frozen) {
+      // An ice block with no letter: light blue, a white shine on top, a small glint
+      p.face.fillStyle(pressed ? ICE_PRESSED : ICE_FILL, 1);
+      p.face.fillRoundedRect(-h, -h, KEY, KEY, 12);
+      p.face.lineStyle(3, ICE_BORDER, 1);
+      p.face.strokeRoundedRect(-h, -h, KEY, KEY, 12);
+      p.face.lineStyle(3, 0xffffff, 0.95);
+      p.face.beginPath();
+      p.face.moveTo(-h + 10, -h + 14);
+      p.face.lineTo(-h + 22, -h + 7);
+      p.face.lineTo(h - 12, -h + 7);
+      p.face.strokePath();
+      p.face.lineStyle(2, ICE_SHINE, 0.9);
+      p.face.lineBetween(-h + 12, h - 14, -h + 28, h - 22);
+      p.label.setVisible(false);
     } else {
+      p.label.setVisible(true);
       p.face.fillStyle(pressed ? KEY_PRESSED : KEY_FILL, 1);
       p.face.fillRoundedRect(-h, -h, KEY, KEY, 12);
       p.face.lineStyle(3, KEY_BORDER, 1);
@@ -135,6 +157,12 @@ export default class DJKeyboard {
       this.keys[k].lesson = lessonKeys.includes(k);
       this.drawKey(k, false);
     }
+  }
+
+  /** Boss concert: every key except the glowing one turns into an ice block. */
+  setFrozen(frozen: boolean) {
+    this.frozen = frozen;
+    for (const k of Object.keys(this.keys)) this.drawKey(k, false);
   }
 
   /** Show or hide the whole keyboard. */

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { COURSE, SONGS_PER_STEP } from './newKeys';
 import {
   WORLD_ORDER,
+  beatBoss,
+  bossWaiting,
   emptySave,
   isStepDone,
   isWorldDone,
@@ -14,14 +16,19 @@ import {
   type SaveData,
 } from './save';
 
-/** Pretend every song of every step in a world was played. */
-function finishWorld(save: SaveData, world: string): SaveData {
+/** Pretend every song of every step in a world was played (boss not beaten yet). */
+function playWorld(save: SaveData, world: string): SaveData {
   let s = save;
   COURSE.forEach((step, i) => {
     if (step.world !== world) return;
     for (let song = 0; song < SONGS_PER_STEP; song++) s = recordSong(s, i, song, 3);
   });
   return s;
+}
+
+/** Pretend a whole world was finished, boss included. */
+function finishWorld(save: SaveData, world: string): SaveData {
+  return beatBoss(playWorld(save, world), world);
 }
 
 describe('save', () => {
@@ -66,6 +73,23 @@ describe('save', () => {
     expect(isWorldDone(s, 'disco_club')).toBe(true);
     expect(unlockedWorlds(s)).toEqual(['disco_club', 'pizza_rock']);
     expect(nextPlace(s, 'pizza_rock')).toEqual({ step: 7, song: 0 });
+  });
+
+  it('after the last Disco Club song, Brain Freeze is waiting and Pizza Rock stays locked', () => {
+    const s = playWorld(emptySave(), 'disco_club');
+    expect(isWorldDone(s, 'disco_club')).toBe(true);
+    expect(bossWaiting(s, 'disco_club')).toBe(true);
+    expect(unlockedWorlds(s)).toEqual(['disco_club']);
+    const won = beatBoss(s, 'disco_club');
+    expect(bossWaiting(won, 'disco_club')).toBe(false);
+    expect(unlockedWorlds(won)).toEqual(['disco_club', 'pizza_rock']);
+    expect(beatBoss(won, 'disco_club').bossesBeaten).toEqual(['disco_club']); // only once
+  });
+
+  it('an old save without bossesBeaten still works', () => {
+    const old = playWorld(emptySave(), 'disco_club') as Partial<SaveData>;
+    delete old.bossesBeaten;
+    expect(bossWaiting(old as SaveData, 'disco_club')).toBe(true);
   });
 
   it('a finished world starts again from its first step', () => {

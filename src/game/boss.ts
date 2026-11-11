@@ -1,0 +1,57 @@
+import { keysLearnedBy, makeLetters } from './newKeys';
+
+/*
+ * Snack Attack Band - the boss concerts.
+ *
+ * After the last song of a world, its boss crashes the party.
+ * Right now only Disco Club has one: Brain Freeze.
+ *
+ * The fight is one long song (20 notes) using every letter learned in the
+ * world. Every 5th letter Brain Freeze blows frost and that letter is FROZEN:
+ * it has to be typed twice (the first press cracks the ice, the second melts it).
+ * There is no losing: wrong keys just make him tease, and he waits.
+ */
+
+export type Boss = {
+  id: string; // art folder name in public/characters
+  name: string;
+  world: string;
+  upToLesson: number; // letters used: everything learned up to this lesson
+  length: number; // how many letters in the fight
+  frozenEvery: number; // every Nth letter is frozen
+};
+
+export const BOSSES: Record<string, Boss> = {
+  disco_club: {
+    id: 'brain_freeze',
+    name: 'Brain Freeze',
+    world: 'disco_club',
+    upToLesson: 5,
+    length: 20,
+    frozenEvery: 5,
+  },
+};
+
+/** The boss of a world (or undefined if that world has no boss yet). */
+export function bossOf(world: string): Boss | undefined {
+  return BOSSES[world];
+}
+
+export type BossFight = {
+  letters: string[];
+  frozen: boolean[]; // frozen[i] = letter i must be typed twice
+};
+
+/** Make the letters for a boss fight. Every learned letter shows up at least twice. */
+export function makeBossFight(world: string, random: () => number = Math.random): BossFight {
+  const boss = bossOf(world) ?? BOSSES.disco_club;
+  const keys = keysLearnedBy(boss.upToLesson);
+  const letters = makeLetters(keys, [], boss.length, random, 1, 2);
+  const frozen = letters.map((_, i) => (i + 1) % boss.frozenEvery === 0);
+  return { letters, frozen };
+}
+
+/** How many key presses it takes to win (frozen letters count twice). */
+export function bossHits(fight: BossFight): number {
+  return fight.letters.length + fight.frozen.filter(Boolean).length;
+}

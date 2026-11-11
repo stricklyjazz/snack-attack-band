@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { COURSE, SONGS_PER_STEP, lessonByNumber, stepKeys, type Step } from './newKeys';
-import { WORLD_ORDER, getSave, isWorldDone, recordSong, updateSave } from './save';
+import { bossOf } from './boss';
+import { WORLD_ORDER, bossWaiting, getSave, isWorldDone, recordSong, updateSave } from './save';
 
 const WORLD_NAMES: Record<string, string> = {
   disco_club: 'Disco Club',
@@ -21,7 +22,7 @@ const WORLD_NAMES: Record<string, string> = {
  *
  * The big yellow button says "Next level!" and goes to the next song,
  * or after song 3 to the next lesson. After the last step of a world it
- * says "Back to stages" (for now; later the boss comes there).
+ * says "Boss concert!" if the world's boss is waiting, otherwise "Back to stages".
  *
  * Start it with:
  *   this.scene.start('SongCompleteScene', { step: 0, song: 0, stars: 3, notes: 10 })
@@ -275,7 +276,10 @@ export default class SongCompleteScene extends Phaser.Scene {
   private addTexts(root: Phaser.GameObjects.Container) {
     let message: string;
     const nextWorld = WORLD_ORDER[WORLD_ORDER.indexOf(this.step.world) + 1];
-    if (this.worldJustFinished && nextWorld) {
+    const boss = bossOf(this.step.world);
+    if (this.worldJustFinished && boss && bossWaiting(getSave(this), this.step.world)) {
+      message = `You finished ${WORLD_NAMES[this.step.world]}! Uh oh... ${boss.name} is crashing the party!`;
+    } else if (this.worldJustFinished && nextWorld) {
       message = `You finished ${WORLD_NAMES[this.step.world]}! ${WORLD_NAMES[nextWorld]} is unlocked!`;
     } else if (this.worldJustFinished) message = 'You finished every stage!';
     else if (!this.lastSong()) message = `Great singing! Song ${this.songNumber + 1} of ${SONGS_PER_STEP} done!`;
@@ -371,8 +375,10 @@ export default class SongCompleteScene extends Phaser.Scene {
     if (nextStep && nextStep.world === this.step.world) {
       return { label: 'Next level!', go: () => this.goToStep(nextIndex) };
     }
-    // End of the world. TEMPORARY until the Brain Freeze boss and the
-    // "NEW BAND MEMBER!" screen are built.
+    // End of the world: the boss concert, if the boss is still waiting
+    if (bossWaiting(getSave(this), this.step.world)) {
+      return { label: 'Boss concert!', go: () => this.goTo('BossScene', { world: this.step.world }) };
+    }
     return { label: 'Back to stages', go: () => this.goTo('WorldPickerScene') };
   }
 

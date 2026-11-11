@@ -1,3 +1,4 @@
+import { bossOf } from './boss';
 import { COURSE, SONGS_PER_STEP } from './newKeys';
 
 /*
@@ -27,6 +28,7 @@ export type SaveData = {
   version: 1;
   songsDone: Record<string, number>; // step index -> how many of its 3 songs are done (0-3)
   stars: Record<string, number>; // "step-song" -> best stars for that song (0-3)
+  bossesBeaten: string[]; // worlds whose boss is beaten, like ['disco_club']
   soundOn: boolean;
   settings: Settings;
 };
@@ -36,7 +38,7 @@ export function defaultSettings(): Settings {
 }
 
 export function emptySave(): SaveData {
-  return { version: 1, songsDone: {}, stars: {}, soundOn: true, settings: defaultSettings() };
+  return { version: 1, songsDone: {}, stars: {}, bossesBeaten: [], soundOn: true, settings: defaultSettings() };
 }
 
 /** Start over: forget all progress, but keep the settings and sound choice. */
@@ -75,15 +77,32 @@ export function isWorldDone(save: SaveData, world: string): boolean {
   return steps.length > 0 && steps.every((i) => isStepDone(save, i));
 }
 
+/** The boss of this world was beaten. Returns a NEW save. */
+export function beatBoss(save: SaveData, world: string): SaveData {
+  const beaten = save.bossesBeaten ?? [];
+  if (beaten.includes(world)) return save;
+  return { ...save, bossesBeaten: [...beaten, world] };
+}
+
+export function isBossBeaten(save: SaveData, world: string): boolean {
+  return (save.bossesBeaten ?? []).includes(world);
+}
+
+/** Every song of the world is done, and its boss is waiting to be beaten. */
+export function bossWaiting(save: SaveData, world: string): boolean {
+  return bossOf(world) !== undefined && isWorldDone(save, world) && !isBossBeaten(save, world);
+}
+
 /**
  * Worlds you can play: the first one always, then each next one once the
- * world before it is finished. (Later the Brain Freeze boss will sit in between.)
+ * world before it is finished AND its boss is beaten (worlds without a boss
+ * yet only need to be finished).
  */
 export function unlockedWorlds(save: SaveData): string[] {
   const out: string[] = [];
   for (const w of WORLD_ORDER) {
     out.push(w);
-    if (!isWorldDone(save, w)) break;
+    if (!isWorldDone(save, w) || bossWaiting(save, w)) break;
   }
   return out;
 }
