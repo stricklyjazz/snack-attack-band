@@ -1,4 +1,5 @@
 import { bossOf } from './boss';
+import type { Character } from './character';
 import type { SongSetup } from './songWorld';
 import { COURSE, SONGS_PER_STEP } from './newKeys';
 
@@ -32,6 +33,7 @@ export type SaveData = {
   bossesBeaten: string[]; // worlds whose boss is beaten, like ['disco_club']
   nicknames: Record<string, string>; // Snackimal names the player typed, like { F: 'Foxy' }
   songSetup?: SongSetup; // last My Song World choices
+  character?: Character; // the player's own character (Character Maker)
   soundOn: boolean;
   settings: Settings;
 };

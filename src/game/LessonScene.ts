@@ -12,7 +12,11 @@ import {
   type SongPlan,
   type Step,
 } from './newKeys';
+import { validCharacter } from './character';
+import { characterHeight, makeCharacter, playNote, preloadCharacterArt } from './characterArt';
 import { getSave } from './save';
+import { SNACKIMALS, earnedLetters } from './snackimals';
+import { LEVELS, LIGHTS, defaultSongSetup, makeCustomSong, type SongSetup } from './songWorld';
 
 /*
  * Snack Attack Band - the level (gameplay) screen. Plays ONE song of a step.
@@ -39,6 +43,12 @@ import { getSave } from './save';
  * Pause (or Esc) freezes the level and opens the Pause menu on top.
  *
  * Start it with:  this.scene.start('LessonScene', { step: 0, song: 0 })
+ *
+ * MY SONG WORLD: this.scene.start('LessonScene', { custom: true }) plays the
+ * player's own song (choices from save.songSetup): their backdrop, colored
+ * light beams, confetti, Chip with his instrument, and the earned Snackimals
+ * as the audience. It doesn't change course progress; at the end it goes to
+ * MySongCompleteScene.
  */
 
 const DESIGN_W = 1920;
@@ -50,7 +60,12 @@ const PINK = 0xff4f9a;
 const NAVY_TEXT = '#3c145a';
 const PANEL = 0x12082d;
 
-type Data = { step?: number; song?: number; lesson?: number };
+// Snackimal picture file for each letter (for the My Song World audience)
+const SNACK_FILES: Record<string, string> = Object.fromEntries(
+  SNACKIMALS.map((s) => [s.letter, s.file]),
+);
+
+type Data = { step?: number; song?: number; lesson?: number; custom?: boolean };
 
 export default class LessonScene extends Phaser.Scene {
   private stepIndex = 0;
@@ -79,6 +94,9 @@ export default class LessonScene extends Phaser.Scene {
   private leaving = false;
   private bigLetters = false;
   private resumedAt = 0;
+  private custom?: SongSetup; // set when playing a My Song World song
+  private fans: Phaser.GameObjects.Image[] = [];
+  private player?: Phaser.GameObjects.Container; // the player's character (My Song World)
 
   constructor() {
     super('LessonScene');
@@ -93,7 +111,16 @@ export default class LessonScene extends Phaser.Scene {
     this.stepIndex = Phaser.Math.Clamp(index, 0, COURSE.length - 1);
     this.step = COURSE[this.stepIndex];
     this.songNumber = Phaser.Math.Clamp(data?.song ?? 0, 0, SONGS_PER_STEP - 1);
-    this.plan = makeStepSong(this.stepIndex, this.songNumber);
+    this.custom = undefined;
+    this.fans = [];
+    this.player = undefined;
+    if (data?.custom) {
+      // My Song World: the player's own song from the letters learned so far
+      this.custom = { ...defaultSongSetup(), ...(getSave(this).songSetup ?? {}) };
+      this.plan = makeCustomSong(this.custom.level, earnedLetters(getSave(this)));
+    } else {
+      this.plan = makeStepSong(this.stepIndex, this.songNumber);
+    }
     const n = this.plan.letters.length;
     this.starAt = [Math.ceil(n * 0.4), Math.ceil(n * 0.7), n];
 
@@ -109,8 +136,19 @@ export default class LessonScene extends Phaser.Scene {
     this.bigLetters = getSave(this).settings.bigLetters;
   }
 
+  /** The world whose stage picture is the background. */
+  private get stageWorld() {
+    return this.custom ? this.custom.backdrop : this.step.world;
+  }
+
   preload() {
-    this.load.image(`stage_${this.step.world}`, `backgrounds/${this.step.world}.png`);
+    this.load.image(`stage_${this.stageWorld}`, `backgrounds/${this.stageWorld}.png`);
+    if (this.custom) {
+      preloadCharacterArt(this);
+      for (const l of earnedLetters(getSave(this)).slice(0, 5)) {
+        this.load.image(`snack_${l}`, `snackimals/${this.snackFile(l)}.png`);
+      }
+    }
     for (const pose of ['idle', 'blink', 'sing_open', 'cheer']) {
       this.load.image(`chip_${pose}`, `characters/chip/chip_${pose}.png`);
     }
@@ -145,7 +183,7 @@ export default class LessonScene extends Phaser.Scene {
     const W = this.scale.width;
     const H = this.scale.height;
 
-    const bg = this.add.image(W / 2, H / 2, `stage_${this.step.world}`);
+    const bg = this.add.image(W / 2, H / 2, `stage_${this.stageWorld}`);
     bg.setScale(Math.max(W / bg.width, H / bg.height));
 
     const fit = Math.min(W / DESIGN_W, H / DESIGN_H);
@@ -153,7 +191,9 @@ export default class LessonScene extends Phaser.Scene {
     this.root.setScale(fit);
     const root = this.root;
 
+    if (this.custom) this.addStageLights(root);
     this.addChip(root);
+    if (this.custom) this.addFansAndInstrument(root);
     this.keyboard = new DJKeyboard(this, root);
     this.keyboard.setVisible(getSave(this).settings.showKeyboard);
     this.addStars(root);
@@ -178,7 +218,7 @@ export default class LessonScene extends Phaser.Scene {
     this.cameras.main.fadeIn(300, 0, 0, 0);
 
     // Review lessons start with a "REVIEW TIME!" banner
-    if (this.step.kind === 'review' && this.songNumber === 0) {
+    if (!this.custom && this.step.kind === 'review' && this.songNumber === 0) {
       this.showReviewBanner(root);
     } else {
       this.showLetter();
@@ -209,6 +249,8 @@ export default class LessonScene extends Phaser.Scene {
     this.starHop();
     this.burstSparkles(1300, 250);
     this.chipSings();
+    playNote(this.player); // My Song World: bang the drum, strum, toot the sax...
+    this.fansCheer();
     this.setProgress(this.position, true);
     this.setStars(this.starAt.filter((n) => this.position >= n).length);
     this.updateWord();
@@ -275,6 +317,13 @@ export default class LessonScene extends Phaser.Scene {
       this.leaving = true;
       this.cameras.main.fadeOut(300, 0, 0, 0);
       this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+        if (this.custom) {
+          this.scene.start('MySongCompleteScene', {
+            stars: this.starAt.filter((n) => this.position >= n).length,
+            notes: this.plan.letters.length,
+          });
+          return;
+        }
         this.scene.start('SongCompleteScene', {
           step: this.stepIndex,
           song: this.songNumber,
@@ -452,8 +501,8 @@ export default class LessonScene extends Phaser.Scene {
     if (this.finished) return;
     this.chipSinging = true;
     this.chip.setTexture('chip_sing_open');
-    // little hop to the beat
-    this.tweens.add({ targets: this.chip, y: 1040 - 22, duration: 110, yoyo: true, ease: 'Sine.easeOut' });
+    // little hop to the beat (the player's own character hops in My Song World)
+    this.tweens.add({ targets: this.player ?? this.chip, y: 1040 - 22, duration: 110, yoyo: true, ease: 'Sine.easeOut' });
     this.time.delayedCall(220, () => {
       if (this.finished) return; // keep cheering at the end
       this.chip.setTexture('chip_idle');
@@ -542,7 +591,9 @@ export default class LessonScene extends Phaser.Scene {
 
   private addLevelLabel(root: Phaser.GameObjects.Container) {
     let text: string;
-    if (this.step.kind === 'lesson') {
+    if (this.custom) {
+      text = `My Song: ${this.custom.genre} on ${this.custom.instrument}`;
+    } else if (this.step.kind === 'lesson') {
       const lesson = lessonByNumber(this.step.lesson);
       text = `Level ${lesson.number}: ${lesson.rowName} ${lesson.keys.join(' and ')}`;
     } else {
@@ -564,7 +615,7 @@ export default class LessonScene extends Phaser.Scene {
   /** Small pill under the label: "Song 1 of 3 · Warm-up" */
   private addSongTag(root: Phaser.GameObjects.Container) {
     const t = this.add
-      .text(0, 1, `Song ${this.songNumber + 1} of ${SONGS_PER_STEP} · ${SONG_NAMES[this.plan.kind]}`, {
+      .text(0, 1, this.songTagText(), {
         fontFamily: FONT,
         fontSize: '24px',
         fontStyle: '700',
@@ -580,6 +631,82 @@ export default class LessonScene extends Phaser.Scene {
     g.strokeRoundedRect(0, -h / 2, w, h, h / 2);
     t.setX(20);
     root.add(this.add.container(56, 192, [g, t]));
+  }
+
+  private songTagText() {
+    if (this.custom) {
+      const level = LEVELS.find((l) => l.id === this.custom!.level)!;
+      return `${this.custom.genre} · ${level.name} · ${this.plan.words.length > 0 ? 'Words' : 'Letters'}`;
+    }
+    return `Song ${this.songNumber + 1} of ${SONGS_PER_STEP} · ${SONG_NAMES[this.plan.kind]}`;
+  }
+
+  // ===================== My Song World extras =====================
+
+  private snackFile(letter: string) {
+    // F -> F_french_fry_fox (same names as snackimals.ts)
+    return SNACK_FILES[letter];
+  }
+
+  /** Colored light beams swaying from the top, and confetti if it's on. */
+  private addStageLights(root: Phaser.GameObjects.Container) {
+    const color = LIGHTS[this.custom!.light] ?? LIGHTS[0];
+    [0.12, 0.34, 0.66, 0.88].forEach((bx, i) => {
+      const beam = this.add.graphics({ x: 1920 * bx, y: -20 });
+      beam.fillStyle(color, 0.22);
+      beam.fillTriangle(-16, 0, 16, 0, (i - 1.5) * 140 + 150, 1100);
+      beam.fillTriangle(-16, 0, (i - 1.5) * 140 + 150, 1100, (i - 1.5) * 140 - 150, 1100);
+      beam.setBlendMode(Phaser.BlendModes.ADD);
+      root.add(beam);
+      this.tweens.add({ targets: beam, angle: { from: -7, to: 7 }, duration: 1500 + i * 220, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    });
+    if (!this.custom!.confetti) return;
+    const layer = this.add.container(0, 0);
+    root.add(layer);
+    const colors = [0xffd633, 0xff8fc8, 0x78dc8c, 0x7fd8ff, 0xb68cff, 0xff8a3d];
+    const drop = (startY: number) => {
+      const p = this.add.image(Phaser.Math.Between(0, 1920), startY, 'confetti');
+      p.setTint(Phaser.Utils.Array.GetRandom(colors)).setAngle(Phaser.Math.Between(0, 180)).setAlpha(0.85);
+      layer.add(p);
+      this.tweens.add({
+        targets: p,
+        y: 1110,
+        x: p.x + Phaser.Math.Between(-120, 120),
+        angle: p.angle + Phaser.Math.Between(240, 720),
+        duration: Phaser.Math.Between(4500, 7000) * ((1110 - startY) / 1130),
+        onComplete: () => p.destroy(),
+      });
+    };
+    for (let i = 0; i < 40; i++) drop(Phaser.Math.Between(-40, 1050));
+    this.time.addEvent({ delay: 160, loop: true, callback: () => drop(-20) });
+  }
+
+  /** The player's character with its instrument (instead of Chip), and the Snackimals cheering. */
+  private addFansAndInstrument(root: Phaser.GameObjects.Container) {
+    this.chip.setVisible(false);
+    const player = makeCharacter(this, validCharacter(getSave(this).character), this.custom!.instrument, 400);
+    const tall = characterHeight(player);
+    if (tall > 680) player.setScale(680 / tall);
+    player.setPosition(790, 1040);
+    root.addAt(player, root.getIndex(this.chip) + 1);
+    this.player = player;
+
+    earnedLetters(getSave(this))
+      .slice(0, 5)
+      .forEach((l, i) => {
+        const img = this.add.image(78 + i * 100, 1066, `snack_${l}`).setOrigin(0.5, 1);
+        const size = Math.sqrt(img.width * img.height);
+        img.setScale(Math.min(125 / size, 130 / img.height, 165 / img.width));
+        root.add(img);
+        this.fans.push(img);
+      });
+  }
+
+  /** The Snackimal audience jumps on every right key. */
+  private fansCheer() {
+    this.fans.forEach((f, i) => {
+      this.tweens.add({ targets: f, y: 1040, duration: 110, delay: i * 30, yoyo: true, ease: 'Sine.easeOut' });
+    });
   }
 
   private addTarget(root: Phaser.GameObjects.Container) {
@@ -676,7 +803,7 @@ export default class LessonScene extends Phaser.Scene {
     // Freeze this level and open the Pause menu on top of it
     if (this.leaving || this.finished) return;
     if (this.time.now - this.resumedAt < 300) return; // the Esc that closed the menu
-    this.scene.launch('PauseScene', { step: this.stepIndex, song: this.songNumber });
+    this.scene.launch('PauseScene', { step: this.stepIndex, song: this.songNumber, custom: !!this.custom });
     this.scene.pause();
   }
 }

@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { drawInstrument } from './instruments';
+import { INSTRUMENT_ART, validCharacter } from './character';
+import { characterHeight, makeCharacter, playNote, preloadCharacterArt } from './characterArt';
 import { onWindowKey } from './keys';
 import { WORLD_ORDER, getSave, updateSave } from './save';
 import { earnedLetters, snackimalOf } from './snackimals';
@@ -18,12 +19,13 @@ import {
  * Snack Attack Band - MY SONG WORLD setup screen.
  *
  * Left: a live preview of the stage (backdrop, colored light beams, confetti,
- * Chip with his instrument, the earned Snackimals as the audience) and
+ * the player's character playing the instrument, the earned Snackimals as the audience) and
  * "Your song:" pills.
- * Right: 4 steps as tabs: Genre (24 genres), Level (Easy, Medium, Hard),
+ * Right: 5 tabs: Character (who plays: "Change my character" opens the
+ * Character Maker), Genre (24 genres), Level (Easy, Medium, Hard),
  * Stage (backdrop, lights, confetti, "Surprise me!"), Instrument.
  * Every choice is saved right away (save.songSetup), so it's remembered.
- * "Let's play!" (or Enter) plays the song. "< Back" or Esc goes back.
+ * "Let's play!" (or Enter) plays the song on that stage (LessonScene { custom: true }). "< Back" or Esc goes back.
  *
  * It opens on top of the screen that called it, which waits underneath:
  *   this.scene.launch('SongWorldScene', { from: 'TitleScene' });
@@ -42,7 +44,7 @@ const NAVY_TEXT = '#3c145a';
 
 const PREVIEW = { x: 60, y: 160, w: 840, h: 620 };
 const RIGHT = { x: 940, y: 160, w: 920, h: 770 };
-const TABS = ['Genre', 'Level', 'Stage', 'Instrument'];
+const TABS = ['Character', 'Genre', 'Level', 'Stage', 'Instrument'];
 const LEVEL_COLORS: Record<Level, number> = { easy: 0x78dc8c, medium: 0xffd633, hard: 0xff8a3d };
 
 type Data = { from?: string };
@@ -58,6 +60,7 @@ export default class SongWorldScene extends Phaser.Scene {
   private page?: Phaser.GameObjects.Container; // the current step's choices
   private summary?: Phaser.GameObjects.Container;
   private confettiTimer?: Phaser.Time.TimerEvent;
+  private playTimer?: Phaser.Time.TimerEvent; // the preview character plays on a beat
   private leaving = false;
 
   constructor() {
@@ -72,7 +75,7 @@ export default class SongWorldScene extends Phaser.Scene {
 
   preload() {
     for (const w of WORLD_ORDER) this.load.image(`stage_${w}`, `backgrounds/${w}.png`);
-    this.load.image('chip_idle', 'characters/chip/chip_idle.png');
+    preloadCharacterArt(this);
     for (const l of earnedLetters(getSave(this)).slice(0, 5)) {
       const s = snackimalOf(l)!;
       this.load.image(`snack_${s.letter}`, `snackimals/${s.file}.png`);
@@ -131,6 +134,14 @@ export default class SongWorldScene extends Phaser.Scene {
     this.buildPage();
     this.buildSummary();
 
+    // Back from the Character Maker: show the new character
+    const onResume = () => {
+      this.buildStage();
+      this.buildPage();
+    };
+    this.events.on(Phaser.Scenes.Events.RESUME, onResume);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.events.off(Phaser.Scenes.Events.RESUME, onResume));
+
     onWindowKey(this, (e) => {
       if (e.key === 'Escape') this.back();
       else if (e.key === 'Enter') this.play(play);
@@ -157,6 +168,7 @@ export default class SongWorldScene extends Phaser.Scene {
 
   private buildStage() {
     this.confettiTimer?.remove();
+    this.playTimer?.remove();
     this.stage?.destroy();
     const { x, y, w, h } = PREVIEW;
     const c = this.add.container(x, y);
@@ -207,15 +219,14 @@ export default class SongWorldScene extends Phaser.Scene {
       this.confettiTimer = this.time.addEvent({ delay: 140, loop: true, callback: () => drop(-20) });
     }
 
-    // Chip with his instrument
-    const chip = this.add.image(w / 2, h * 0.86, 'chip_idle').setOrigin(0.5, 1);
-    const cs = (h * 0.62) / chip.height;
-    chip.setScale(cs);
-    c.add(chip);
-    this.tweens.add({ targets: chip, scaleY: cs * 1.025, scaleX: cs * 0.99, duration: 450, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    const inst = drawInstrument(this, this.setup.instrument, w / 2 + chip.displayWidth * 0.42, h * 0.62, h / 560);
-    c.add(inst);
-    this.tweens.add({ targets: inst, angle: { from: -5, to: 5 }, duration: 450, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    // The player's character playing the instrument
+    const player = makeCharacter(this, validCharacter(getSave(this).character), this.setup.instrument, 200);
+    const ps = (h * 0.7) / characterHeight(player);
+    player.setScale(ps);
+    player.setPosition(w / 2, h * 0.88);
+    c.add(player);
+    this.tweens.add({ targets: player, y: h * 0.88 - 8, duration: 450, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    this.playTimer = this.time.addEvent({ delay: 450, loop: true, callback: () => playNote(player) });
 
     // Snackimal audience (the ones earned so far)
     const fans = earnedLetters(getSave(this)).slice(0, 5);
@@ -243,7 +254,7 @@ export default class SongWorldScene extends Phaser.Scene {
     const bar = this.add.container(0, 0);
     TABS.forEach((t, i) => {
       const on = i === this.tab;
-      const b = this.pillButton(bar, 1062 + i * 225, 215, 210, 62, t, on ? YELLOW : OFF_FILL, on ? NAVY_TEXT : '#ffffff', 28, 3, true, on ? 0xffffff : OFF_EDGE);
+      const b = this.pillButton(bar, 1036 + i * 182, 215, 172, 62, t, on ? YELLOW : OFF_FILL, on ? NAVY_TEXT : '#ffffff', t.length > 8 ? 23 : 27, 3, true, on ? 0xffffff : OFF_EDGE);
       b.on('pointerdown', () => this.goTab(i));
     });
     this.root.add(bar);
@@ -263,9 +274,10 @@ export default class SongWorldScene extends Phaser.Scene {
     const page = this.add.container(0, 0);
     this.root.add(page);
     this.page = page;
-    if (this.tab === 0) this.pageStyle(page);
-    else if (this.tab === 1) this.pageLevel(page);
-    else if (this.tab === 2) this.pageStage(page);
+    if (this.tab === 0) this.pageCharacter(page);
+    else if (this.tab === 1) this.pageStyle(page);
+    else if (this.tab === 2) this.pageLevel(page);
+    else if (this.tab === 3) this.pageStage(page);
     else this.pageInstrument(page);
   }
 
@@ -378,8 +390,30 @@ export default class SongWorldScene extends Phaser.Scene {
     });
   }
 
+  /** Character tab: who plays the song, and a button to change them. */
+  private pageCharacter(page: Phaser.GameObjects.Container) {
+    const ch = validCharacter(getSave(this).character);
+    this.heading(page, ch.name ? `${ch.name} is the star!` : 'You are the star!');
+    const card = this.add.graphics();
+    card.fillStyle(0xfff4c8, 1);
+    card.fillRoundedRect(1250, 330, 300, 420, 30);
+    card.lineStyle(7, YELLOW, 1);
+    card.strokeRoundedRect(1250, 330, 300, 420, 30);
+    page.add(card);
+    const fig = makeCharacter(this, ch, null, 200);
+    fig.setScale(370 / characterHeight(fig));
+    fig.setPosition(1400, 735);
+    page.add(fig);
+    const edit = this.pillButton(page, 1400, 835, 440, 84, 'Change my character', PINK, '#ffffff', 34, 5, true);
+    edit.on('pointerdown', () => {
+      if (this.leaving) return;
+      this.scene.launch('CharacterMakerScene', { from: 'SongWorldScene' });
+      this.scene.pause();
+    });
+  }
+
   private pageInstrument(page: Phaser.GameObjects.Container) {
-    this.heading(page, 'What does Chip play?');
+    this.heading(page, 'What do you play?');
     INSTRUMENTS.forEach((n, i) => {
       const cx = 1130 + (i % 3) * 270;
       const cy = 440 + Math.floor(i / 3) * 250;
@@ -390,7 +424,8 @@ export default class SongWorldScene extends Phaser.Scene {
       g.fillRoundedRect(-115, -100, 230, 200, 30);
       g.lineStyle(on ? 7 : 2, on ? YELLOW : 0xffffff, 1);
       g.strokeRoundedRect(-115, -100, 230, 200, 30);
-      const pic = drawInstrument(this, n, 0, -20, 1.15);
+      const pic = this.add.image(0, -18, `ch_${INSTRUMENT_ART[n].id}`);
+      pic.setScale(Math.min(170 / pic.width, 130 / pic.height));
       const label = this.add
         .text(0, 72, n, { fontFamily: FONT, fontSize: '28px', fontStyle: '700', color: on ? NAVY_TEXT : '#ffffff' })
         .setOrigin(0.5);
@@ -464,10 +499,16 @@ export default class SongWorldScene extends Phaser.Scene {
 
   // ---------- Leaving ----------
 
+  /** "Let's play!": the song plays on the stage you built. */
   private play(button: Phaser.GameObjects.Container) {
     if (this.leaving) return;
-    // Playing the song comes in the next piece: for now a little "soon!" wiggle
-    this.tweens.add({ targets: button, angle: { from: -4, to: 4 }, duration: 60, yoyo: true, repeat: 3, onComplete: () => button.setAngle(0) });
+    this.leaving = true;
+    this.tweens.add({ targets: button, scale: 0.92, duration: 90, yoyo: true });
+    this.cameras.main.fadeOut(300, 0, 0, 0);
+    this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+      if (this.scene.isPaused(this.from)) this.scene.stop(this.from); // the title waiting underneath
+      this.scene.start('LessonScene', { custom: true });
+    });
   }
 
   private back() {

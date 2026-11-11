@@ -26,13 +26,14 @@ import {
  * No Quit button, on purpose.
  */
 
-type Data = { step?: number; song?: number; from?: string; world?: string };
+type Data = { step?: number; song?: number; from?: string; world?: string; custom?: boolean };
 
 export default class PauseScene extends Phaser.Scene {
   private stepIndex = 0;
   private songNumber = 0;
   private from = 'LessonScene'; // the scene that is paused underneath
   private world = 'disco_club';
+  private custom = false; // a My Song World song
   private leaving = false;
 
   constructor() {
@@ -44,6 +45,7 @@ export default class PauseScene extends Phaser.Scene {
     this.songNumber = data?.song ?? 0;
     this.from = data?.from ?? 'LessonScene';
     this.world = data?.world ?? 'disco_club';
+    this.custom = data?.custom === true;
     this.leaving = false;
   }
 
@@ -76,7 +78,7 @@ export default class PauseScene extends Phaser.Scene {
     });
     const worlds = makeMenuButton(this, root, {
       x: 960, y: 734, w: W, h: 80, fill: 0xbc94fd, edge: 0x8f6cc6,
-      text: 'Back to Worlds', textColor: '#3c145a', fontSize: 36, icon: iconHouse, iconColor: 0x3c145a,
+      text: this.custom ? 'Change Song' : 'Back to Worlds', textColor: '#3c145a', fontSize: 36, icon: iconHouse, iconColor: 0x3c145a,
     });
 
     keep.on('pointerdown', () => this.keepPlaying());
@@ -104,6 +106,7 @@ export default class PauseScene extends Phaser.Scene {
     this.leaving = true;
     this.scene.stop(this.from);
     if (this.from === 'BossScene') this.scene.start('BossScene', { world: this.world });
+    else if (this.custom) this.scene.start('LessonScene', { custom: true });
     else this.scene.start('LessonScene', { step: this.stepIndex, song: this.songNumber });
   }
 
@@ -117,6 +120,8 @@ export default class PauseScene extends Phaser.Scene {
     if (this.leaving) return;
     this.leaving = true;
     this.scene.stop(this.from);
-    this.scene.start('WorldPickerScene');
+    // A My Song World song goes back to its setup screen instead
+    if (this.custom) this.scene.start('SongWorldScene', { from: 'TitleScene' });
+    else this.scene.start('WorldPickerScene');
   }
 }

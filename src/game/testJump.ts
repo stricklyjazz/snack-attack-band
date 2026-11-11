@@ -33,6 +33,8 @@ const JUMPS: Jump[] = [
   { key: 'S', label: 'NEW SNACKIMAL! pop-up (F and J)', scene: 'SnackimalPopupScene', data: { letters: ['F', 'J'], from: 'TitleScene' } },
   { key: 'N', label: 'MY SNACKIMALS', scene: 'SnackimalsScene', data: { from: 'TitleScene' } },
   { key: 'M', label: 'MY SONG WORLD', scene: 'SongWorldScene', data: { from: 'TitleScene' } },
+  { key: 'P', label: 'Play My Song (last choices)', scene: 'LessonScene', data: { custom: true } },
+  { key: 'C', label: 'MAKE YOUR CHARACTER', scene: 'CharacterMakerScene', data: { from: 'TitleScene' } },
 ];
 
 /** Add the test menu to a scene (call it only when import.meta.env.DEV). */
