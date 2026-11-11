@@ -1,4 +1,4 @@
-import { keysLearnedBy, makeLetters } from './newKeys';
+import { LESSONS, keysLearnedBy, makeLetters } from './newKeys';
 
 /*
  * Snack Attack Band - the boss concerts.
@@ -7,6 +7,8 @@ import { keysLearnedBy, makeLetters } from './newKeys';
  * Disco Club: Brain Freeze's frozen-letter concert (BossScene).
  * Pizza Rock: a fight! Chip plays Slice King's pizza guitar and fires
  * pepperonis, Brain Freeze throws snowballs (PizzaBossScene).
+ * Ice-Cream Disco: the ice cream tower. Stack 16 scoops to reach Rocky,
+ * Brain Freeze throws ice cubes at the tower (IceCreamBossScene).
  *
  * The fight is one long song (20 notes) using every letter learned in the
  * world. Every 5th letter Brain Freeze blows frost and that letter is FROZEN:
@@ -53,6 +55,16 @@ export const BOSSES: Record<string, Boss> = {
     newMember: { id: 'slice', name: 'Slice King', role: 'Lead guitar', style: 'Rock and Roll' },
     scene: 'PizzaBossScene',
   },
+  ice_cream_disco: {
+    id: 'brain_freeze',
+    name: 'Brain Freeze',
+    world: 'ice_cream_disco',
+    upToLesson: 10,
+    length: 40, // plenty of letters: knocked-off scoops have to be stacked again
+    frozenEvery: 0,
+    newMember: { id: 'rocky', name: 'Rocky', role: 'Keyboard', style: 'R&B' },
+    scene: 'IceCreamBossScene',
+  },
 };
 
 /** The boss of a world (or undefined if that world has no boss yet). */
@@ -69,7 +81,13 @@ export type BossFight = {
 export function makeBossFight(world: string, random: () => number = Math.random): BossFight {
   const boss = bossOf(world) ?? BOSSES.disco_club;
   const keys = keysLearnedBy(boss.upToLesson);
-  const letters = makeLetters(keys, [], boss.length, random, 1, 2);
+  // This world's own new letters always show up at least twice; earlier letters fill in.
+  const worldKeys = LESSONS.filter((l) => l.world === world && l.number <= boss.upToLesson).flatMap((l) => l.keys);
+  const earlier = keys.filter((k) => !worldKeys.includes(k));
+  const letters =
+    earlier.length === 0
+      ? makeLetters(keys, [], boss.length, random, 1, 2) // Disco Club: the whole home row
+      : makeLetters(worldKeys, earlier, boss.length, random, 0.6, 2);
   const frozen = letters.map((_, i) => boss.frozenEvery > 0 && (i + 1) % boss.frozenEvery === 0);
   return { letters, frozen };
 }

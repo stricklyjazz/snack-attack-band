@@ -6,14 +6,25 @@ describe('boss', () => {
   it('Disco Club and Pizza Rock have bosses, later worlds not yet', () => {
     expect(bossOf('disco_club')?.name).toBe('Brain Freeze');
     expect(bossOf('pizza_rock')?.scene).toBe('PizzaBossScene');
-    expect(bossOf('ice_cream_disco')).toBeUndefined();
+    expect(bossOf('ice_cream_disco')?.scene).toBe('IceCreamBossScene');
+    expect(bossOf('fruit_reggae')).toBeUndefined();
   });
 
   it('the Pizza Rock fight uses the top row letters too, with no frozen letters', () => {
+    for (let run = 0; run < 200; run++) {
+      const { letters } = makeBossFight('pizza_rock');
+      for (const k of ['E', 'I', 'R', 'U', 'T', 'Y']) expect(letters.filter((x) => x === k).length).toBeGreaterThan(1);
+    }
     const { letters, frozen } = makeBossFight('pizza_rock');
     expect(letters).toHaveLength(28);
     for (const k of ['E', 'I', 'R', 'U', 'T', 'Y']) expect(letters).toContain(k);
     expect(frozen.some(Boolean)).toBe(false);
+  });
+
+  it('the ice cream tower uses W, O, Q and P too, and Rocky joins after', () => {
+    const { letters } = makeBossFight('ice_cream_disco');
+    for (const k of ['W', 'O', 'Q', 'P']) expect(letters).toContain(k);
+    expect(bossOf('ice_cream_disco')?.newMember.name).toBe('Rocky');
   });
 
   it('beating Brain Freeze in Pizza Rock brings Slice King', () => {

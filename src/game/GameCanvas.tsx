@@ -19,6 +19,7 @@ import SongWorldScene from './SongWorldScene'
 import MySongCompleteScene from './MySongCompleteScene'
 import CharacterMakerScene from './CharacterMakerScene'
 import PizzaBossScene from './PizzaBossScene'
+import IceCreamBossScene from './IceCreamBossScene'
 
 export function GameCanvas() {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -33,7 +34,7 @@ export function GameCanvas() {
       width: 1920,
       height: 1080,
       // The first scene in this list is the one that shows first.
-      scene: [TitleScene, WorldPickerScene, NewKeysScene, LessonScene, SongCompleteScene, PauseScene, SettingsScene, HandColorScene, BossScene, BossDefeatedScene, NewMemberScene, MeetBandScene, SnackimalPopupScene, SnackimalsScene, SongWorldScene, MySongCompleteScene, CharacterMakerScene, PizzaBossScene, StageScene],
+      scene: [TitleScene, WorldPickerScene, NewKeysScene, LessonScene, SongCompleteScene, PauseScene, SettingsScene, HandColorScene, BossScene, BossDefeatedScene, NewMemberScene, MeetBandScene, SnackimalPopupScene, SnackimalsScene, SongWorldScene, MySongCompleteScene, CharacterMakerScene, PizzaBossScene, IceCreamBossScene, StageScene],
       scale: {
         mode: Scale.FIT,
         autoCenter: Scale.CENTER_BOTH,

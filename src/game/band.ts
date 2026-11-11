@@ -18,11 +18,11 @@ export type BandMember = {
 export const BAND: BandMember[] = [
   { id: 'chip', name: 'Young Chip', style: 'Hip Hop', joinsAfter: null },
   { id: 'dottie', name: 'Dottie Dough', style: 'Pop', joinsAfter: 'disco_club' },
-  { id: 'slice', name: 'Slice King', style: 'Rock', joinsAfter: 'pizza_rock' },
-  { id: 'rocky', name: 'Rocky', style: 'Disco', joinsAfter: 'ice_cream_disco' },
+  { id: 'slice', name: 'Slice King', style: 'Rock and Roll', joinsAfter: 'pizza_rock' },
+  { id: 'rocky', name: 'Rocky', style: 'R&B', joinsAfter: 'ice_cream_disco' },
   { id: 'nana', name: 'Nana Jam', style: 'Reggae', joinsAfter: 'fruit_reggae' },
   { id: 'gus', name: 'Gouda Gus', style: 'Jazz', joinsAfter: 'cheese_jazz' },
-  { id: 'shelly', name: 'Shelly', style: 'Classical', joinsAfter: 'grand_concert_hall' },
+  { id: 'shelly', name: 'Shelly', style: 'Latin', joinsAfter: 'grand_concert_hall' },
 ];
 
 /** Has this member joined the band yet? */
@@ -39,4 +39,35 @@ export function bandSoFar(save: SaveData): BandMember[] {
 export function joinerOf(world: string): BandMember | undefined {
   const id = bossOf(world)?.newMember.id;
   return BAND.find((m) => m.id === id);
+}
+
+/** A spot on the lesson stage: feet x, feet y, height. */
+export type BandSlot = { x: number; y: number; h: number };
+
+/**
+ * Where Chip and his band stand in a lesson, for n friends (0-5).
+ * Everyone is the SAME size as Chip. Chip is the lead singer at the front;
+ * with 3+ friends the others stand on a back riser, like a real band.
+ * Everything stays left of the keyboard (x < 1000) and under the star.
+ */
+export function bandLayout(n: number): { chip: BandSlot; friends: BandSlot[] } {
+  const friends = Math.max(0, Math.min(5, n));
+  if (friends === 0) return { chip: { x: 790, y: 1040, h: 635 }, friends: [] };
+  if (friends === 1) return { chip: { x: 700, y: 1045, h: 560 }, friends: [{ x: 265, y: 1045, h: 560 }] };
+  if (friends === 2) {
+    const h = 470;
+    return { chip: { x: 500, y: 1050, h }, friends: [{ x: 165, y: 1050, h }, { x: 835, y: 1050, h }] };
+  }
+  const h = 420;
+  const front = (x: number): BandSlot => ({ x, y: 1055, h });
+  const back = (x: number): BandSlot => ({ x, y: 690, h });
+  const backRow = friends === 3 ? [back(470)] : friends === 4 ? [back(310), back(630)] : [back(310), back(630), back(950)];
+  return { chip: front(470), friends: [front(150), front(790), ...backRow] };
+}
+
+/** The members who stand on stage with Chip (everyone who joined, except Chip). */
+export function stageBand(save: SaveData): BandMember[] {
+  return bandSoFar(save)
+    .filter((m) => m.id !== 'chip')
+    .slice(0, 5);
 }

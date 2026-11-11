@@ -105,7 +105,7 @@ export default class PauseScene extends Phaser.Scene {
     if (this.leaving) return;
     this.leaving = true;
     this.scene.stop(this.from);
-    if (this.from === 'BossScene' || this.from === 'PizzaBossScene') this.scene.start(this.from, { world: this.world });
+    if (this.from.endsWith('BossScene')) this.scene.start(this.from, { world: this.world });
     else if (this.custom) this.scene.start('LessonScene', { custom: true });
     else this.scene.start('LessonScene', { step: this.stepIndex, song: this.songNumber });
   }

@@ -397,7 +397,7 @@ export default class SongCompleteScene extends Phaser.Scene {
     if (bossWaiting(getSave(this), this.step.world)) {
       const b = bossOf(this.step.world)!;
       return {
-        label: b.scene === 'PizzaBossScene' ? 'Boss fight!' : 'Boss concert!',
+        label: b.scene === 'BossScene' ? 'Boss concert!' : 'Boss fight!',
         go: () => this.goTo(b.scene, { world: this.step.world }),
       };
     }

@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { keysLearnedBy } from './newKeys';
 import { beatBoss, emptySave } from './save';
-import { GENRES, INSTRUMENTS, defaultSongSetup, makeCustomSong, songWorldUnlocked, surpriseStage } from './songWorld';
+import { GENRES, genreUnlocked, INSTRUMENTS, defaultSongSetup, makeCustomSong, songWorldUnlocked, surpriseStage } from './songWorld';
 
 describe('my song world', () => {
-  it('has 24 music styles and 6 instruments', () => {
-    expect(GENRES).toHaveLength(24);
-    expect(new Set(GENRES).size).toBe(24);
+  it('has 25 music styles (Dubstep is a prize) and 6 instruments', () => {
+    expect(GENRES).toHaveLength(25);
+    expect(new Set(GENRES).size).toBe(25);
+    expect(genreUnlocked('Dubstep', [])).toBe(false);
+    expect(genreUnlocked('Dubstep', ['ice_cream_disco'])).toBe(true);
+    expect(genreUnlocked('Pop', [])).toBe(true);
     expect(INSTRUMENTS).toHaveLength(6);
   });
 

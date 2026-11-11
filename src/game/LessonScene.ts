@@ -12,6 +12,7 @@ import {
   type SongPlan,
   type Step,
 } from './newKeys';
+import { bandLayout, stageBand, type BandMember } from './band';
 import { validCharacter } from './character';
 import { characterHeight, makeCharacter, playNote, preloadCharacterArt } from './characterArt';
 import { getSave } from './save';
@@ -80,6 +81,8 @@ export default class LessonScene extends Phaser.Scene {
   private root!: Phaser.GameObjects.Container;
   private chip!: Phaser.GameObjects.Image;
   private chipSinging = false;
+  private chipFeetY = 1040;
+  private band: { id: string; img: Phaser.GameObjects.Image; feetY: number; busy: boolean }[] = [];
   private notes: Phaser.GameObjects.Graphics[] = [];
   private stars: Phaser.GameObjects.Graphics[] = [];
   private target!: Phaser.GameObjects.Container;
@@ -133,6 +136,7 @@ export default class LessonScene extends Phaser.Scene {
     this.changing = false;
     this.leaving = false;
     this.chipSinging = false;
+    this.band = [];
     this.bigLetters = getSave(this).settings.bigLetters;
   }
 
@@ -151,6 +155,10 @@ export default class LessonScene extends Phaser.Scene {
     }
     for (const pose of ['idle', 'blink', 'sing_open', 'cheer']) {
       this.load.image(`chip_${pose}`, `characters/chip/chip_${pose}.png`);
+      // the friends who joined the band play along with Chip
+      if (!this.custom) {
+        for (const m of stageBand(getSave(this))) this.load.image(`${m.id}_${pose}`, `characters/${m.id}/${m.id}_${pose}.png`);
+      }
     }
     FingerGuide.preload(this);
   }
@@ -192,6 +200,7 @@ export default class LessonScene extends Phaser.Scene {
     const root = this.root;
 
     if (this.custom) this.addStageLights(root);
+    if (!this.custom) this.addBand(root);
     this.addChip(root);
     if (this.custom) this.addFansAndInstrument(root);
     this.keyboard = new DJKeyboard(this, root);
@@ -297,6 +306,10 @@ export default class LessonScene extends Phaser.Scene {
     this.prompt.setText('You did it!');
     this.chip.setTexture('chip_cheer');
     this.chipSinging = true; // stop blinking while cheering
+    for (const b of this.band) {
+      b.busy = true;
+      b.img.setTexture(`${b.id}_cheer`);
+    }
 
     this.discoParty();
 
@@ -348,7 +361,7 @@ export default class LessonScene extends Phaser.Scene {
     const spot = this.add.graphics();
     for (let r = 340; r > 120; r -= 20) {
       spot.fillStyle(0xfff3c4, 0.035);
-      spot.fillEllipse(790, 760, r * 2, r * 2.3);
+      spot.fillEllipse(this.chip.x, this.chipFeetY - 280, r * 2, r * 2.3);
     }
     spot.setBlendMode(Phaser.BlendModes.ADD).setAlpha(0);
     root.add(spot);
@@ -415,6 +428,7 @@ export default class LessonScene extends Phaser.Scene {
     }
 
     // Chip and the star stay bright on top of the party
+    for (const b of this.band) root.bringToTop(b.img); // the band parties too
     root.bringToTop(this.chip);
     root.bringToTop(this.target);
     root.bringToTop(this.prompt);
@@ -502,19 +516,69 @@ export default class LessonScene extends Phaser.Scene {
     this.chipSinging = true;
     this.chip.setTexture('chip_sing_open');
     // little hop to the beat (the player's own character hops in My Song World)
-    this.tweens.add({ targets: this.player ?? this.chip, y: 1040 - 22, duration: 110, yoyo: true, ease: 'Sine.easeOut' });
+    this.tweens.add({ targets: this.player ?? this.chip, y: (this.player ? 1040 : this.chipFeetY) - 22, duration: 110, yoyo: true, ease: 'Sine.easeOut' });
+    // the band sings along with a smaller hop
+    for (const b of this.band) {
+      b.busy = true;
+      b.img.setTexture(`${b.id}_sing_open`);
+      this.tweens.add({ targets: b.img, y: b.feetY - 12, duration: 110, yoyo: true, ease: 'Sine.easeOut' });
+    }
     this.time.delayedCall(220, () => {
       if (this.finished) return; // keep cheering at the end
       this.chip.setTexture('chip_idle');
       this.chipSinging = false;
+      for (const b of this.band) {
+        b.img.setTexture(`${b.id}_idle`);
+        b.busy = false;
+      }
     });
+  }
+
+  /** Everyone who has joined the band stands to Chip's left (back row first). */
+  private addBand(root: Phaser.GameObjects.Container) {
+    this.band = [];
+    const members = stageBand(getSave(this));
+    const slots = bandLayout(members.length).friends;
+    const placed = members.map((m: BandMember, i) => ({ m, slot: slots[i] }));
+    placed.sort((a, b) => a.slot.y - b.slot.y); // back row drawn first
+    for (const { m, slot } of placed) {
+      const img = this.add.image(slot.x, slot.y, `${m.id}_idle`).setOrigin(0.5, 1);
+      const base = slot.h / img.height;
+      img.setScale(base);
+      root.add(img);
+      const b = { id: m.id, img, feetY: slot.y, busy: false };
+      this.band.push(b);
+      this.tweens.add({
+        targets: img,
+        scaleY: base * 1.025,
+        scaleX: base * 0.99,
+        duration: 450,
+        delay: Phaser.Math.Between(0, 400),
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
+      const blink = () => {
+        if (!b.busy) {
+          img.setTexture(`${m.id}_blink`);
+          this.time.delayedCall(140, () => {
+            if (!b.busy) img.setTexture(`${m.id}_idle`);
+          });
+        }
+        this.time.delayedCall(Phaser.Math.Between(2400, 5000), blink);
+      };
+      this.time.delayedCall(Phaser.Math.Between(800, 3000), blink);
+    }
   }
 
   // ===================== Screen pieces =====================
 
   private addChip(root: Phaser.GameObjects.Container) {
-    const chip = this.add.image(790, 1040, 'chip_idle').setOrigin(0.5, 1);
-    const base = 635 / chip.height;
+    // Chip's spot depends on how many friends are on stage (My Song World: always the middle)
+    const spot = this.custom ? { x: 790, y: 1040, h: 635 } : bandLayout(stageBand(getSave(this)).length).chip;
+    this.chipFeetY = spot.y;
+    const chip = this.add.image(spot.x, spot.y, 'chip_idle').setOrigin(0.5, 1);
+    const base = spot.h / chip.height;
     chip.setScale(base);
     root.add(chip);
     this.chip = chip;

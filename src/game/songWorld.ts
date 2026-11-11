@@ -13,7 +13,17 @@ export const GENRES = [
   'Pop', 'Rock', 'Hip-Hop', 'Rap', 'R&B', 'Country', 'Jazz', 'Blues',
   'Reggae', 'Classical', 'Electronic', 'EDM', 'Dance', 'Disco', 'Funk', 'Soul',
   'Gospel', 'Punk', 'Metal', 'Indie', 'Latin', 'K-Pop', 'Techno', 'Reggaeton',
+  'Dubstep', // a prize: unlocked by beating Brain Freeze in Ice-Cream Disco
 ];
+
+/** Genres that are prizes: genre -> the world whose boss unlocks it. */
+export const PRIZE_GENRES: Record<string, string> = { Dubstep: 'ice_cream_disco' };
+
+/** Can this genre be picked yet? */
+export function genreUnlocked(genre: string, bossesBeaten: string[]): boolean {
+  const world = PRIZE_GENRES[genre];
+  return !world || bossesBeaten.includes(world);
+}
 
 export type Level = 'easy' | 'medium' | 'hard';
 export const LEVELS: { id: Level; name: string; about: string }[] = [

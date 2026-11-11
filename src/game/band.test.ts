@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BAND, bandSoFar, joinerOf } from './band';
+import { BAND, bandSoFar, bandLayout, joinerOf, stageBand } from './band';
 import { BOSSES } from './boss';
 import { beatBoss, emptySave } from './save';
 
@@ -21,6 +21,25 @@ describe('band', () => {
   it('every boss brings in a band member with the same name', () => {
     for (const world of Object.keys(BOSSES)) {
       expect(joinerOf(world)?.name).toBe(BOSSES[world].newMember.name);
+    }
+  });
+
+  it('only friends who joined stand on stage with Chip in lessons', () => {
+    expect(stageBand(emptySave())).toEqual([]);
+    let s = beatBoss(emptySave(), 'disco_club');
+    s = beatBoss(s, 'pizza_rock');
+    s = beatBoss(s, 'ice_cream_disco');
+    expect(stageBand(s).map((m) => m.id)).toEqual(['dottie', 'slice', 'rocky']);
+  });
+
+  it('every band member gets a spot, the same size as Chip, left of the keyboard', () => {
+    for (let n = 0; n <= 5; n++) {
+      const { chip, friends } = bandLayout(n);
+      expect(friends).toHaveLength(n);
+      for (const f of friends) {
+        expect(f.h).toBe(chip.h);
+        expect(f.x).toBeLessThanOrEqual(950);
+      }
     }
   });
 });

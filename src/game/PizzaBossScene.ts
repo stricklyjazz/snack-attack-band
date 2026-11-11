@@ -3,6 +3,7 @@ import { bossOf, makeBossFight, type Boss, type BossFight } from './boss';
 import { pickCheer } from './cheers';
 import DJKeyboard from './DJKeyboard';
 import FingerGuide from './FingerGuide';
+import { pics, showHowToPlay } from './howToPlay';
 import { beatBoss, getSave, updateSave } from './save';
 
 /*
@@ -289,7 +290,7 @@ export default class PizzaBossScene extends Phaser.Scene {
     s.setScale(80 / s.width);
     this.root.add(s);
     this.snowball = s;
-    this.setPrompt('Snowball! Type fast to zap it!');
+    this.setPrompt('Zap it!');
     // A high arc from Brain Freeze's hand to Chip's head
     const arc = { t: 0 };
     this.snowTween = this.tweens.add({
@@ -327,7 +328,7 @@ export default class PizzaBossScene extends Phaser.Scene {
       },
       160,
     );
-    this.setPrompt('Blast Brain Freeze! Type the glowing key!');
+    this.setPrompt('');
   }
 
   /** Not zapped: splat on Chip. His bar drops, but never runs out. */
@@ -336,7 +337,7 @@ export default class PizzaBossScene extends Phaser.Scene {
     if (!s) return;
     this.snowball = undefined;
     s.destroy();
-    this.setPrompt('Blast Brain Freeze! Type the glowing key!');
+    this.setPrompt('');
     if (this.finished) return;
     this.snowBurst(CHIP_HEAD.x, CHIP_HEAD.y, 1);
     this.chipHealth = Math.max(CHIP_MIN, this.chipHealth - 0.1);
@@ -423,6 +424,20 @@ export default class PizzaBossScene extends Phaser.Scene {
 
   private showIntro() {
     this.target.setVisible(false);
+    showHowToPlay(
+      this,
+      this.root,
+      'BOSS FIGHT!',
+      [
+        { picture: pics.star(this, 'T'), text: 'Type the key in the star to fire a pepperoni!' },
+        { picture: pics.image(this, 'fight_snowball', 100), text: 'Snowball coming? Type fast to zap it!' },
+        { picture: pics.heart(this), text: "You can't lose. Save Slice King!" },
+      ],
+      () => this.showBanner(),
+    );
+  }
+
+  private showBanner() {
     const w = 700;
     const h = 120;
     const g = this.add.graphics();
@@ -434,7 +449,6 @@ export default class PizzaBossScene extends Phaser.Scene {
     const banner = this.add.container(STAR.x, STAR.y, [g, t]);
     this.root.add(banner);
     banner.setScale(0);
-    this.setPrompt("Slice King tossed you his pizza guitar! Let's rock!");
     this.villainPose('taunt', 1600);
     this.tweens.add({
       targets: banner,
@@ -447,7 +461,7 @@ export default class PizzaBossScene extends Phaser.Scene {
         banner.destroy();
         this.target.setVisible(true);
         this.started = true;
-        this.setPrompt('Blast Brain Freeze! Type the glowing key!');
+        this.setPrompt('');
         this.showLetter();
         this.snowTimer = this.time.addEvent({ delay: SNOWBALL_EVERY, loop: true, callback: () => this.throwSnowball() });
       },
@@ -522,6 +536,10 @@ export default class PizzaBossScene extends Phaser.Scene {
 
   private setPrompt(text: string) {
     this.promptText.setText(text);
+    if (!text) {
+      this.promptBox.clear();
+      return;
+    }
     const w = this.promptText.width + 60;
     const g = this.promptBox;
     g.clear();

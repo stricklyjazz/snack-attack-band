@@ -3,6 +3,7 @@ import { pickCheer } from './cheers';
 import { bossHits, bossOf, makeBossFight, type Boss, type BossFight } from './boss';
 import DJKeyboard from './DJKeyboard';
 import FingerGuide from './FingerGuide';
+import { pics, showHowToPlay } from './howToPlay';
 import { beatBoss, getSave, updateSave } from './save';
 
 /*
@@ -43,9 +44,10 @@ const CHIP_HEIGHT = 590;
 const BAR = { x: 940, y: 50, w: 730, h: 27 };
 const NOTE_COUNT = 10;
 
-const PROMPT_NORMAL = 'Melt the frost! Type the glowing key!';
-const PROMPT_FROZEN = "Brrr! It's frozen! Type it twice!";
-const PROMPT_CRACKED = 'It cracked! Type it again!';
+// Short words only during the fight (the HOW TO PLAY card explains everything first)
+const PROMPT_NORMAL = '';
+const PROMPT_FROZEN = 'Type it twice!';
+const PROMPT_CRACKED = 'One more time!';
 
 type Data = { world?: string };
 
@@ -355,7 +357,7 @@ export default class BossScene extends Phaser.Scene {
   private frostBlast(then: () => void) {
     this.villainPose('taunt', 900);
     this.keyboard.setTarget(null);
-    this.setPrompt('Uh oh! Brain Freeze is blowing frost!');
+    this.setPrompt('');
     const fromX = BOSS_FEET.x - 80;
     const fromY = BOSS_FEET.y - BOSS_HEIGHT * 0.72;
     for (let i = 0; i < 16; i++) {
@@ -516,10 +518,24 @@ export default class BossScene extends Phaser.Scene {
 
   // ===================== Intro =====================
 
-  /** "BOSS CONCERT!" banner, then the first letter. */
+  /** HOW TO PLAY card, then the "BOSS CONCERT!" banner, then the first letter. */
   private showIntro(root: Phaser.GameObjects.Container) {
     this.changing = true;
     this.target.setVisible(false);
+    showHowToPlay(
+      this,
+      root,
+      'BOSS CONCERT!',
+      [
+        { picture: pics.star(this, 'F'), text: 'Type the key in the star to melt Brain Freeze!' },
+        { picture: pics.frozenStar(this, 'K'), text: 'A frozen letter? Type it two times!' },
+        { picture: pics.heart(this), text: "You can't lose. Take your time!" },
+      ],
+      () => this.showBanner(root),
+    );
+  }
+
+  private showBanner(root: Phaser.GameObjects.Container) {
     const w = 700;
     const h = 120;
     const banner = this.add.container(STAR.x, STAR.y);
@@ -679,6 +695,10 @@ export default class BossScene extends Phaser.Scene {
   /** The dark pill under the star grows or shrinks to fit its text. */
   private setPrompt(text: string) {
     this.promptText.setText(text);
+    if (!text) {
+      this.promptBox.clear(); // nothing to read: no pill
+      return;
+    }
     const w = this.promptText.width + 64;
     const h = 60;
     const g = this.promptBox;

@@ -278,6 +278,7 @@ export default class BossDefeatedScene extends Phaser.Scene {
         // Brain Freeze's prize in Disco Club: My Song World!
         if (this.world === 'disco_club') this.showSongWorldPrize();
         else if (this.world === 'pizza_rock') this.showOutfitPrize();
+        else if (this.world === 'ice_cream_disco') this.showGenrePrize();
         else this.toNewMember();
       },
     });
@@ -330,6 +331,49 @@ export default class BossDefeatedScene extends Phaser.Scene {
       .text(960, 840, 'Try them on in the Character Maker (My Songs > Character)!', { fontFamily: FONT, fontSize: '30px', fontStyle: '700', color: '#ffffff' })
       .setOrigin(0.5);
     root.add(where);
+    this.awesomeButton();
+  }
+
+  /** Ice-Cream Disco prize: a new My Song World genre, DUBSTEP, with bouncing sound bars. */
+  private showGenrePrize() {
+    const root = this.root;
+    root.add(this.add.rectangle(960, 540, 1920, 1080, 0x0a0420, 0.85));
+    const top = this.add.text(960, 150, 'YOU UNLOCKED A NEW GENRE', { fontFamily: FONT, fontSize: '46px', fontStyle: '700', color: '#ffd633' }).setOrigin(0.5);
+    const w = 760;
+    const h = 130;
+    const g = this.add.graphics();
+    g.fillStyle(0x8a2cff, 1);
+    g.fillRoundedRect(-w / 2, -h / 2, w, h, h / 2);
+    g.lineStyle(6, 0x7fd8ff, 1);
+    g.strokeRoundedRect(-w / 2, -h / 2, w, h, h / 2);
+    const t = this.add.text(0, 4, 'DUBSTEP!', { fontFamily: FONT, fontSize: '92px', fontStyle: '700', color: '#ffffff' }).setOrigin(0.5);
+    const banner = this.add.container(960, 260, [g, t]);
+    root.add([top, banner]);
+    banner.setScale(0.3);
+    this.tweens.add({ targets: banner, scale: 1, duration: 450, ease: 'Back.easeOut' });
+    // a big wobbly "wub wub" bass wave of bars
+    const colors = [0x7fd8ff, 0x8a2cff, 0xff4f9a, 0x78dc8c, 0xffd633];
+    for (let i = 0; i < 28; i++) {
+      const bar = this.add.rectangle(960 + (i - 13.5) * 40, 600, 28, 40, colors[i % colors.length]).setOrigin(0.5, 0.5);
+      root.add(bar);
+      this.tweens.add({
+        targets: bar,
+        scaleY: { from: 1, to: Phaser.Math.Between(3, 9) },
+        duration: 230 + (i % 5) * 40,
+        yoyo: true,
+        repeat: -1,
+        delay: i * 30,
+        ease: 'Sine.easeInOut',
+      });
+    }
+    const wub = this.add.text(960, 600, 'WUB WUB', { fontFamily: FONT, fontSize: '64px', fontStyle: '700', color: '#ffffff', stroke: '#12082d', strokeThickness: 10 }).setOrigin(0.5);
+    root.add(wub);
+    this.tweens.add({ targets: wub, scale: 1.15, duration: 230, yoyo: true, repeat: -1 });
+    root.add(
+      this.add
+        .text(960, 840, 'Pick it in My Songs > Genre!', { fontFamily: FONT, fontSize: '32px', fontStyle: '700', color: '#ffffff' })
+        .setOrigin(0.5),
+    );
     this.awesomeButton();
   }
 

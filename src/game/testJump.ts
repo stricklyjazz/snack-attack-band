@@ -37,6 +37,8 @@ const JUMPS: Jump[] = [
   { key: 'C', label: 'MAKE YOUR CHARACTER', scene: 'CharacterMakerScene', data: { from: 'TitleScene' } },
   { key: 'R', label: 'Pizza Rock BOSS FIGHT', scene: 'PizzaBossScene', data: { world: 'pizza_rock' } },
   { key: 'K', label: 'Pizza Rock: YOU BEAT BRAIN FREEZE + Slice King', scene: 'BossDefeatedScene', data: { world: 'pizza_rock' } },
+  { key: 'I', label: 'Ice-Cream Disco BOSS: ice cream tower', scene: 'IceCreamBossScene', data: { world: 'ice_cream_disco' } },
+  { key: 'D', label: 'Ice-Cream Disco: YOU BEAT BRAIN FREEZE + Dubstep + Rocky', scene: 'BossDefeatedScene', data: { world: 'ice_cream_disco' } },
 ];
 
 /** Add the test menu to a scene (call it only when import.meta.env.DEV). */
@@ -53,7 +55,7 @@ export function addTestJumpMenu(scene: Phaser.Scene) {
   const H = scene.scale.height;
   const fit = Math.min(W / 1920, H / 1080);
   const panelW = 760;
-  const lineH = 46;
+  const lineH = 42;
   const panelH = 120 + JUMPS.length * lineH;
   const panel = scene.add.container(W / 2, H / 2).setScale(fit).setDepth(1000).setVisible(false);
 

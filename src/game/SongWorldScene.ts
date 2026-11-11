@@ -6,6 +6,7 @@ import { WORLD_ORDER, getSave, updateSave } from './save';
 import { earnedLetters, snackimalOf } from './snackimals';
 import {
   GENRES,
+  genreUnlocked,
   INSTRUMENTS,
   LEVELS,
   LIGHTS,
@@ -291,23 +292,55 @@ export default class SongWorldScene extends Phaser.Scene {
 
   private pageStyle(page: Phaser.GameObjects.Container) {
     this.heading(page, 'Pick your genre!');
+    const beaten = getSave(this).bossesBeaten ?? [];
     GENRES.forEach((g, i) => {
       const on = g === this.setup.genre;
+      const open = genreUnlocked(g, beaten);
+      const x = 1080 + (i % 4) * 213;
+      const y = 345 + Math.floor(i / 4) * 80;
       const b = this.pillButton(
         page,
-        1080 + (i % 4) * 213,
-        360 + Math.floor(i / 4) * 88,
+        x,
+        y,
         196,
-        66,
+        62,
         g,
-        on ? YELLOW : OFF_FILL,
+        on ? YELLOW : open ? OFF_FILL : 0x1a0e3a,
         on ? NAVY_TEXT : '#ffffff',
         g.length < 9 ? 26 : 22,
         on ? 4 : 2,
         true,
         on ? 0xffffff : OFF_EDGE,
       );
-      b.on('pointerdown', () => this.change({ genre: g }));
+      if (!open) {
+        // a prize genre: a little padlock until its boss is beaten
+        (b.list[1] as Phaser.GameObjects.Text).setAlpha(0.45);
+        const lock = this.add.graphics({ x: 72, y: 0 });
+        lock.fillStyle(YELLOW, 1);
+        lock.fillRoundedRect(-11, -6, 22, 17, 4);
+        lock.lineStyle(4, YELLOW, 1);
+        lock.beginPath();
+        lock.arc(0, -6, 7, Math.PI, 0, false);
+        lock.strokePath();
+        b.add(lock);
+      }
+      b.on('pointerdown', () => {
+        if (open) {
+          this.change({ genre: g });
+          return;
+        }
+        this.tweens.add({ targets: b, angle: { from: -4, to: 4 }, duration: 60, yoyo: true, repeat: 3, onComplete: () => b.setAngle(0) });
+        const hint = this.add
+          .text(1400, 895, 'Win Dubstep by beating Brain Freeze in Ice-Cream Disco!', {
+            fontFamily: FONT,
+            fontSize: '24px',
+            fontStyle: '700',
+            color: '#ffd633',
+          })
+          .setOrigin(0.5);
+        page.add(hint);
+        this.tweens.add({ targets: hint, alpha: 0, delay: 1600, duration: 400, onComplete: () => hint.destroy() });
+      });
     });
   }
 
