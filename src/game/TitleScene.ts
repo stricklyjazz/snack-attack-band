@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { songWorldUnlocked } from './songWorld';
 import { addTestJumpMenu } from './testJump';
 import { getSave, loadSave, updateSave } from './save';
 
@@ -98,6 +99,7 @@ export default class TitleScene extends Phaser.Scene {
     this.addSettingsButton(root);
     this.addBandButton(root);
     this.addSnackimalsButton(root);
+    if (songWorldUnlocked(getSave(this))) this.addSongWorldButton(root);
 
     // Gentle fade in
     this.cameras.main.fadeIn(400, 0, 0, 0);
@@ -289,6 +291,17 @@ export default class TitleScene extends Phaser.Scene {
       updateSave(this, (s) => ({ ...s, soundOn }));
       this.sound.mute = !soundOn;
       label.setText(soundOn ? 'Sound on' : 'Sound off');
+    });
+    root.add(pill);
+  }
+
+  /** "My Songs" opens MY SONG WORLD (shown after Brain Freeze is beaten). */
+  private addSongWorldButton(root: Phaser.GameObjects.Container) {
+    const { pill } = this.makePill(1305, 68, 'My Songs');
+    pill.on('pointerdown', () => {
+      if (this.starting) return;
+      this.scene.launch('SongWorldScene', { from: 'TitleScene' });
+      this.scene.pause();
     });
     root.add(pill);
   }

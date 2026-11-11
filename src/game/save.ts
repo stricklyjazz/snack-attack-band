@@ -1,4 +1,5 @@
 import { bossOf } from './boss';
+import type { SongSetup } from './songWorld';
 import { COURSE, SONGS_PER_STEP } from './newKeys';
 
 /*
@@ -30,6 +31,7 @@ export type SaveData = {
   stars: Record<string, number>; // "step-song" -> best stars for that song (0-3)
   bossesBeaten: string[]; // worlds whose boss is beaten, like ['disco_club']
   nicknames: Record<string, string>; // Snackimal names the player typed, like { F: 'Foxy' }
+  songSetup?: SongSetup; // last My Song World choices
   soundOn: boolean;
   settings: Settings;
 };

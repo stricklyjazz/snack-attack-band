@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { bossOf, type Boss } from './boss';
+import { onWindowKey } from './keys';
 
 /*
  * Snack Attack Band - "YOU BEAT BRAIN FREEZE!" (right after a boss concert).
@@ -9,8 +10,8 @@ import { bossOf, type Boss } from './boss';
  * - Brain Freeze in a spotlight, sitting dizzy, wobbling: "I'll be back!"
  * - A "?" prize star on the right, glowing and twinkling: "He dropped a prize!"
  * - "Collect prize" (or Enter): the star spins and flies to the middle, then
- *   the "NEW BAND MEMBER!" screen (NewMemberScene). (Later the prize will also
- *   be a mystery Snackimal.)
+ *   (Disco Club) "YOU UNLOCKED MY SONG WORLD!" with a spinning golden record,
+ *   "Awesome!" (or Enter) goes on to the "NEW BAND MEMBER!" screen.
  * - Esc: back to the stages.
  *
  * Start it with:  this.scene.start('BossDefeatedScene', { world: 'disco_club' })
@@ -269,13 +270,131 @@ export default class BossDefeatedScene extends Phaser.Scene {
       ease: 'Cubic.easeInOut',
       onComplete: () => {
         this.cameras.main.flash(250, 255, 255, 255);
-        this.time.delayedCall(250, () => {
-          this.cameras.main.fadeOut(300, 0, 0, 0);
-          this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
-            this.scene.start('NewMemberScene', { world: this.world });
-          });
-        });
+        this.prize.setVisible(false);
+        // Brain Freeze's prize in Disco Club: My Song World!
+        if (this.world === 'disco_club') this.showSongWorldPrize();
+        else this.toNewMember();
       },
+    });
+  }
+
+  private toNewMember() {
+    this.cameras.main.fadeOut(300, 0, 0, 0);
+    this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+      this.scene.start('NewMemberScene', { world: this.world });
+    });
+  }
+
+  /** "YOU UNLOCKED MY SONG WORLD!" with a spinning golden record. */
+  private showSongWorldPrize() {
+    const root = this.root;
+    const dim = this.add.rectangle(960, 540, 1920, 1080, 0x0a0420, 0.82);
+    root.add(dim);
+
+    // Golden record, spinning
+    const rec = this.add.container(960, 500);
+    const g = this.add.graphics();
+    for (let r = 230; r > 175; r -= 8) {
+      g.fillStyle(YELLOW, 0.05);
+      g.fillCircle(0, 0, r);
+    }
+    g.fillStyle(0x1b1030, 1);
+    g.fillCircle(0, 0, 170);
+    g.lineStyle(3, 0x3a2a5a, 1);
+    for (const r of [150, 130, 110]) g.strokeCircle(0, 0, r);
+    g.fillStyle(YELLOW, 1);
+    g.fillCircle(0, 0, 78);
+    g.fillStyle(0xf5b83a, 1);
+    g.fillCircle(0, 0, 60);
+    g.fillStyle(0x1b1030, 1);
+    g.fillCircle(0, 0, 10);
+    g.lineStyle(6, 0xffffff, 0.5);
+    g.beginPath();
+    g.arc(0, 0, 160, -2.6, -1.9);
+    g.strokePath();
+    rec.add(g);
+    // Little music notes on the label
+    const notes = this.add.text(0, -2, '♪ ♫', { fontFamily: FONT, fontSize: '40px', fontStyle: '700', color: NAVY_TEXT }).setOrigin(0.5);
+    rec.add(notes);
+    root.add(rec);
+    rec.setScale(0);
+    this.tweens.add({ targets: rec, scale: 1, duration: 600, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: rec, angle: 360, duration: 4000, repeat: -1 });
+
+    const top = this.add
+      .text(960, 150, 'YOU UNLOCKED', { fontFamily: FONT, fontSize: '48px', fontStyle: '700', color: '#ffd633' })
+      .setOrigin(0.5);
+    const w = 900;
+    const h = 110;
+    const bannerG = this.add.graphics();
+    bannerG.fillStyle(PINK, 1);
+    bannerG.fillRoundedRect(-w / 2, -h / 2, w, h, h / 2);
+    bannerG.lineStyle(6, 0xffffff, 1);
+    bannerG.strokeRoundedRect(-w / 2, -h / 2, w, h, h / 2);
+    const bannerT = this.add
+      .text(0, 3, 'MY SONG WORLD!', { fontFamily: FONT, fontSize: '70px', fontStyle: '700', color: '#ffffff' })
+      .setOrigin(0.5);
+    const banner = this.add.container(960, 235, [bannerG, bannerT]);
+    const about = this.add
+      .text(960, 790, "Make your own songs!\nPick a music style, build your stage and choose Chip's instrument.", {
+        fontFamily: FONT,
+        fontSize: '34px',
+        fontStyle: '700',
+        color: '#ffffff',
+        align: 'center',
+        lineSpacing: 8,
+      })
+      .setOrigin(0.5);
+    const where = this.add
+      .text(960, 880, 'Find it on the title screen: My Songs', {
+        fontFamily: FONT,
+        fontSize: '26px',
+        fontStyle: '700',
+        color: '#b9a8e6',
+      })
+      .setOrigin(0.5);
+    root.add([top, banner, about, where]);
+    for (const [o, d] of [[top, 300], [banner, 400], [about, 700], [where, 900]] as const) {
+      o.setAlpha(0);
+      this.tweens.add({ targets: o, alpha: 1, duration: 350, delay: d });
+    }
+    banner.setScale(0.3);
+    this.tweens.add({ targets: banner, scale: 1, duration: 450, delay: 400, ease: 'Back.easeOut' });
+
+    // "Awesome!" goes on to the new band member
+    const bw = 380;
+    const bh = 96;
+    const btn = this.add.container(960, 985);
+    const bg = this.add.graphics();
+    bg.fillStyle(YELLOW, 1);
+    bg.fillRoundedRect(-bw / 2, -bh / 2, bw, bh, bh / 2);
+    bg.lineStyle(5, 0xffffff, 1);
+    bg.strokeRoundedRect(-bw / 2, -bh / 2, bw, bh, bh / 2);
+    const bt = this.add.text(0, 1, 'Awesome!', { fontFamily: FONT, fontSize: '48px', fontStyle: '700', color: NAVY_TEXT }).setOrigin(0.5);
+    btn.add([bg, bt]);
+    btn.setSize(bw, bh);
+    root.add(btn);
+    btn.setAlpha(0);
+    let ready = false;
+    this.tweens.add({
+      targets: btn,
+      alpha: 1,
+      duration: 300,
+      delay: 1200,
+      onComplete: () => {
+        ready = true;
+        btn.setInteractive({ useHandCursor: true });
+        this.tweens.add({ targets: btn, scale: 1.05, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      },
+    });
+    const go = () => {
+      if (!ready) return;
+      ready = false;
+      this.toNewMember();
+    };
+    btn.on('pointerdown', go);
+    onWindowKey(this, (e) => {
+      if (e.key === 'Enter' || e.key === ' ') go();
     });
   }
 
