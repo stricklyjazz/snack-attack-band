@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { COURSE } from './newKeys';
-import { bossWaiting, getSave, nextPlace, unlockedWorlds, worldStars } from './save';
+import { bossOf } from './boss';
+import { bossWaiting, getSave, isBossBeaten, nextPlace, unlockedWorlds, worldStars } from './save';
 
 /*
  * Snack Attack Band - World picker ("CHOOSE YOUR STAGE")
@@ -78,6 +79,9 @@ export default class WorldPickerScene extends Phaser.Scene {
     for (const w of WORLDS) {
       this.load.image(`record_${w.id}`, `ui/records/record_${w.id}.png`);
       this.load.image(`${w.member}_idle`, `characters/${w.member}/${w.member}_idle.png`);
+      // The member who joins after this world's boss (Dottie for Disco Club)
+      const joiner = bossOf(w.id)?.newMember.id;
+      if (joiner) this.load.image(`${joiner}_idle`, `characters/${joiner}/${joiner}_idle.png`);
     }
   }
 
@@ -213,6 +217,26 @@ export default class WorldPickerScene extends Phaser.Scene {
     }
     // Put the member behind the record so their feet tuck in nicely
     root.addAt(member, root.getIndex(record));
+
+    // Boss beaten? The new band member stands next to them (Dottie next to Chip)
+    const joiner = bossOf(world.id)?.newMember.id;
+    if (unlocked && joiner && isBossBeaten(save, world.id)) {
+      member.setX(x - 52);
+      const friend = this.add.image(x + 58, MEMBER_FEET_Y + 2, `${joiner}_idle`).setOrigin(0.5, 1);
+      const friendScale = (MEMBER_HEIGHT * 0.94) / friend.height;
+      friend.setScale(friendScale);
+      root.addAt(friend, root.getIndex(record));
+      this.tweens.add({
+        targets: friend,
+        scaleY: friendScale * 1.04,
+        scaleX: friendScale * 0.98,
+        duration: 420,
+        delay: 210,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut',
+      });
+    }
 
     // Name label
     const labelText = this.add

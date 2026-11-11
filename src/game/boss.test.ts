@@ -8,6 +8,11 @@ describe('boss', () => {
     expect(bossOf('pizza_rock')).toBeUndefined();
   });
 
+  it('beating Brain Freeze brings Dottie Dough into the band', () => {
+    expect(bossOf('disco_club')?.newMember.name).toBe('Dottie Dough');
+    expect(bossOf('disco_club')?.newMember.id).toBe('dottie');
+  });
+
   it('the fight is 20 letters, all from the home row', () => {
     const home = keysLearnedBy(5);
     for (let t = 0; t < 30; t++) {

@@ -19,6 +19,14 @@ export type Boss = {
   upToLesson: number; // letters used: everything learned up to this lesson
   length: number; // how many letters in the fight
   frozenEvery: number; // every Nth letter is frozen
+  newMember: Member; // who joins the band after this boss is beaten
+};
+
+export type Member = {
+  id: string; // art folder name in public/characters
+  name: string;
+  role: string;
+  style: string;
 };
 
 export const BOSSES: Record<string, Boss> = {
@@ -29,6 +37,7 @@ export const BOSSES: Record<string, Boss> = {
     upToLesson: 5,
     length: 20,
     frozenEvery: 5,
+    newMember: { id: 'dottie', name: 'Dottie Dough', role: 'Backup singer', style: 'Pop' },
   },
 };
 

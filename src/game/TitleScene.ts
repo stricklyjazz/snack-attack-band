@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { addTestJumpMenu } from './testJump';
 import { getSave, loadSave, updateSave } from './save';
 
 /*
@@ -225,15 +226,9 @@ export default class TitleScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-ENTER', () => this.pressPlay(button));
     this.input.keyboard?.on('keydown-SPACE', () => this.pressPlay(button));
 
-    // TESTING SHORTCUT (only while running "npm run dev", never in the real game):
-    // press B on the title screen to jump straight to the Brain Freeze boss.
-    if (import.meta.env.DEV) {
-      this.input.keyboard?.on('keydown-B', () => {
-        if (this.starting) return;
-        this.starting = true;
-        this.scene.start('BossScene', { world: 'disco_club' });
-      });
-    }
+    // TEST JUMP menu (only while running "npm run dev", never in the real game):
+    // press T to open it, then a number to jump to any part of the game. B = boss.
+    if (import.meta.env.DEV) addTestJumpMenu(this);
   }
 
   private pressPlay(button: Phaser.GameObjects.Container) {

@@ -9,7 +9,8 @@ import { bossOf, type Boss } from './boss';
  * - Brain Freeze in a spotlight, sitting dizzy, wobbling: "I'll be back!"
  * - A "?" prize star on the right, glowing and twinkling: "He dropped a prize!"
  * - "Collect prize" (or Enter): the star spins and flies to the middle, then
- *   the "NEW BAND MEMBER!" screen. (The prize becomes a mystery Snackimal later.)
+ *   the "NEW BAND MEMBER!" screen (NewMemberScene). (Later the prize will also
+ *   be a mystery Snackimal.)
  * - Esc: back to the stages.
  *
  * Start it with:  this.scene.start('BossDefeatedScene', { world: 'disco_club' })
@@ -271,8 +272,7 @@ export default class BossDefeatedScene extends Phaser.Scene {
         this.time.delayedCall(250, () => {
           this.cameras.main.fadeOut(300, 0, 0, 0);
           this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
-            // TEMPORARY: back to the stages until the NEW BAND MEMBER screen exists (piece 3)
-            this.scene.start('WorldPickerScene');
+            this.scene.start('NewMemberScene', { world: this.world });
           });
         });
       },
