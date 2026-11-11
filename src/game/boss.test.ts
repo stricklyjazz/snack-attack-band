@@ -3,9 +3,21 @@ import { bossHits, bossOf, makeBossFight } from './boss';
 import { keysLearnedBy } from './newKeys';
 
 describe('boss', () => {
-  it('Disco Club has Brain Freeze, other worlds have no boss yet', () => {
+  it('Disco Club and Pizza Rock have bosses, later worlds not yet', () => {
     expect(bossOf('disco_club')?.name).toBe('Brain Freeze');
-    expect(bossOf('pizza_rock')).toBeUndefined();
+    expect(bossOf('pizza_rock')?.scene).toBe('PizzaBossScene');
+    expect(bossOf('ice_cream_disco')).toBeUndefined();
+  });
+
+  it('the Pizza Rock fight uses the top row letters too, with no frozen letters', () => {
+    const { letters, frozen } = makeBossFight('pizza_rock');
+    expect(letters).toHaveLength(28);
+    for (const k of ['E', 'I', 'R', 'U', 'T', 'Y']) expect(letters).toContain(k);
+    expect(frozen.some(Boolean)).toBe(false);
+  });
+
+  it('beating Brain Freeze in Pizza Rock brings Slice King', () => {
+    expect(bossOf('pizza_rock')?.newMember.name).toBe('Slice King');
   });
 
   it('beating Brain Freeze brings Dottie Dough into the band', () => {

@@ -4,7 +4,9 @@ import { keysLearnedBy, makeLetters } from './newKeys';
  * Snack Attack Band - the boss concerts.
  *
  * After the last song of a world, its boss crashes the party.
- * Right now only Disco Club has one: Brain Freeze.
+ * Disco Club: Brain Freeze's frozen-letter concert (BossScene).
+ * Pizza Rock: a fight! Chip plays Slice King's pizza guitar and fires
+ * pepperonis, Brain Freeze throws snowballs (PizzaBossScene).
  *
  * The fight is one long song (20 notes) using every letter learned in the
  * world. Every 5th letter Brain Freeze blows frost and that letter is FROZEN:
@@ -20,6 +22,7 @@ export type Boss = {
   length: number; // how many letters in the fight
   frozenEvery: number; // every Nth letter is frozen
   newMember: Member; // who joins the band after this boss is beaten
+  scene: string; // the scene that plays this boss fight
 };
 
 export type Member = {
@@ -38,6 +41,17 @@ export const BOSSES: Record<string, Boss> = {
     length: 20,
     frozenEvery: 5,
     newMember: { id: 'dottie', name: 'Dottie Dough', role: 'Backup singer', style: 'Pop' },
+    scene: 'BossScene',
+  },
+  pizza_rock: {
+    id: 'brain_freeze',
+    name: 'Brain Freeze',
+    world: 'pizza_rock',
+    upToLesson: 8,
+    length: 28, // 14 letters, each at least twice
+    frozenEvery: 0, // no frozen letters: snowballs instead
+    newMember: { id: 'slice', name: 'Slice King', role: 'Lead guitar', style: 'Rock and Roll' },
+    scene: 'PizzaBossScene',
   },
 };
 
@@ -56,7 +70,7 @@ export function makeBossFight(world: string, random: () => number = Math.random)
   const boss = bossOf(world) ?? BOSSES.disco_club;
   const keys = keysLearnedBy(boss.upToLesson);
   const letters = makeLetters(keys, [], boss.length, random, 1, 2);
-  const frozen = letters.map((_, i) => (i + 1) % boss.frozenEvery === 0);
+  const frozen = letters.map((_, i) => boss.frozenEvery > 0 && (i + 1) % boss.frozenEvery === 0);
   return { letters, frozen };
 }
 

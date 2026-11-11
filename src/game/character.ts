@@ -36,6 +36,7 @@ export type BodyPart = {
   shirt: ColorZone;
   pants: ColorZone;
   shoes: ColorZone;
+  unlock?: string; // world whose boss must be beaten first (a prize)
 };
 
 export const BODIES: BodyPart[] = [
@@ -63,6 +64,15 @@ export const BODIES: BodyPart[] = [
     pants: { test: 'red', y0: 0.555, y1: 0.8 },
     shoes: { test: 'red', y0: 0.8, y1: 1.01 },
   },
+  {
+    id: 'body_rockjacket',
+    name: 'Rock jacket',
+    hands: [220, 253],
+    shirt: { test: 'red', y0: 0, y1: 0.56 }, // the jacket (black jeans and white shoes stay)
+    pants: { test: 'red', y0: 0.56, y1: 0.8 },
+    shoes: { test: 'red', y0: 0.8, y1: 1.01 },
+    unlock: 'pizza_rock',
+  },
 ];
 
 export type HeadPart = { id: string; name: string; mouth: number; flavor?: ColorZone; sink?: number }; // mouth: how far down the head the mouth is (0-1)
@@ -75,7 +85,7 @@ export const HEADS: HeadPart[] = [
   { id: 'head_icecream', name: 'Ice cream', mouth: 0.78, flavor: { test: 'mint', y0: 0, y1: 1.01 } },
 ];
 
-export type HatPart = { id: string; name: string; color: ColorZone };
+export type HatPart = { id: string; name: string; color: ColorZone; unlock?: string };
 
 export const HATS: HatPart[] = [
   { id: 'hat_cap', name: 'Cap', color: { test: 'red', y0: 0, y1: 1.01 } },
@@ -83,7 +93,14 @@ export const HATS: HatPart[] = [
   { id: 'hat_crown', name: 'Crown', color: { test: 'gold', y0: 0, y1: 1.01 } },
   { id: 'hat_cowboy', name: 'Cowboy hat', color: { test: 'brown', y0: 0, y1: 1.01 } },
   { id: 'hat_bow', name: 'Bow', color: { test: 'pink', y0: 0, y1: 1.01 } },
+  { id: 'hat_chef', name: 'Chef hat', color: { test: 'red', y0: 0, y1: 1.01 }, unlock: 'pizza_rock' },
+  { id: 'hat_bandana', name: 'Bandana', color: { test: 'red', y0: 0, y1: 1.01 }, unlock: 'pizza_rock' },
 ];
+
+/** Is this part free to use? (prize parts need their world's boss beaten) */
+export function partUnlocked(part: { unlock?: string }, bossesBeaten: string[]): boolean {
+  return !part.unlock || bossesBeaten.includes(part.unlock);
+}
 
 /** A new color: hue (0-360), and optional saturation/brightness changes. */
 export type Swatch = { name: string; hue: number; sat?: number; val?: number; show: number };
@@ -184,6 +201,8 @@ export const INSTRUMENT_ART: Record<string, InstrumentArt> = {
 
 /** How a hat sits: width (x head width) and how much of the hat is above the head top. */
 export function hatFit(head: string, hat: string): { width: number; above: number } {
+  if (hat === 'hat_bandana') return head === 'head_pizza' ? { width: 1.05, above: 0.6 } : { width: 0.9, above: 0.55 };
+  if (hat === 'hat_chef' && head === 'head_pizza') return { width: 1.0, above: 0.75 };
   if (head === 'head_pizza') {
     if (hat === 'hat_beanie') return { width: 1.0, above: 0.78 };
     if (hat !== 'hat_bow') return { width: 1.0, above: 0.62 }; // cover the wide crust
@@ -208,16 +227,18 @@ export function validCharacter(c: Partial<Character> | undefined): Character {
   };
 }
 
-/** "Surprise me!": random parts and colors (the name stays). */
-export function randomCharacter(name: string, random: () => number = Math.random): Character {
+/** "Surprise me!": random parts and colors (the name stays). Only unlocked prize parts. */
+export function randomCharacter(name: string, random: () => number = Math.random, bossesBeaten: string[] = []): Character {
   const pick = <T,>(list: T[]) => list[Math.floor(random() * list.length)];
   const head = pick(HEADS).id;
-  const hat = random() < 0.2 ? null : pick(HATS).id;
+  const hats = HATS.filter((h) => partUnlocked(h, bossesBeaten));
+  const bodies = BODIES.filter((b) => partUnlocked(b, bossesBeaten));
+  const hat = random() < 0.2 ? null : pick(hats).id;
   const colorIndex = () => Math.floor(random() * SWATCHES.length);
   const flavors = FLAVORS[head];
   return {
     head,
-    body: pick(BODIES).id,
+    body: pick(bodies).id,
     hat,
     colors: {
       shirt: colorIndex(),

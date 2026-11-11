@@ -6,6 +6,7 @@ import {
   HATS,
   HEADS,
   SWATCHES,
+  partUnlocked,
   randomCharacter,
   validCharacter,
   type Character,
@@ -146,7 +147,7 @@ export default class CharacterMakerScene extends Phaser.Scene {
     const surprise = this.pill(root, 1180, 1005, 380, 90, 'Surprise me!', PINK, '#ffffff', 40, 5, true);
     surprise.on('pointerdown', () => {
       this.tweens.add({ targets: surprise, angle: { from: -6, to: 6 }, duration: 70, yoyo: true, repeat: 2, onComplete: () => surprise.setAngle(0) });
-      this.change(randomCharacter(this.ch.name));
+      this.change(randomCharacter(this.ch.name, Math.random, this.beaten()));
     });
     const done = this.pill(root, 1640, 1005, 400, 96, 'Done!', YELLOW, NAVY_TEXT, 50, 5, false);
     done.on('pointerdown', () => this.done());
@@ -274,8 +275,19 @@ export default class CharacterMakerScene extends Phaser.Scene {
   private pageBodies(page: Phaser.GameObjects.Container) {
     this.heading(page, 'Pick an outfit!');
     BODIES.forEach((b, i) => {
-      this.card(page, 1150 + i * 250, 530, 220, 420, b.id === this.ch.body, (box) => this.picture(box, `ch_${b.id}`, 180, 380), () =>
-        this.change({ ...this.ch, body: b.id }),
+      const open = partUnlocked(b, this.beaten());
+      this.card(
+        page,
+        1062 + i * 225,
+        530,
+        200,
+        420,
+        b.id === this.ch.body,
+        (box) => {
+          this.picture(box, `ch_${b.id}`, 165, 380);
+          if (!open) this.lockOverlay(box, 200, 420);
+        },
+        () => (open ? this.change({ ...this.ch, body: b.id }) : this.shakeLocked()),
       );
     });
   }
@@ -284,20 +296,50 @@ export default class CharacterMakerScene extends Phaser.Scene {
     this.heading(page, 'Pick a hat!');
     const list: (string | null)[] = [null, ...HATS.map((h) => h.id)];
     list.forEach((id, i) => {
+      const part = HATS.find((h) => h.id === id);
+      const open = !part || partUnlocked(part, this.beaten());
       this.card(
         page,
-        1100 + (i % 3) * 300,
-        440 + Math.floor(i / 3) * 270,
-        260,
-        230,
+        1062 + (i % 4) * 225,
+        420 + Math.floor(i / 4) * 245,
+        200,
+        215,
         id === this.ch.hat,
         (box) => {
-          if (id) this.picture(box, `ch_${id}`, 210, 180);
-          else box.add(this.add.text(0, 0, 'No hat', { fontFamily: FONT, fontSize: '34px', fontStyle: '700', color: '#ffffff' }).setOrigin(0.5));
+          if (id) this.picture(box, `ch_${id}`, 165, 165);
+          else box.add(this.add.text(0, 0, 'No hat', { fontFamily: FONT, fontSize: '32px', fontStyle: '700', color: '#ffffff' }).setOrigin(0.5));
+          if (!open) this.lockOverlay(box, 200, 215);
         },
-        () => this.change({ ...this.ch, hat: id }),
+        () => (open ? this.change({ ...this.ch, hat: id }) : this.shakeLocked()),
       );
     });
+  }
+
+  /** Worlds whose boss is beaten (prize parts unlock there). */
+  private beaten() {
+    return getSave(this).bossesBeaten ?? [];
+  }
+
+  /** A dark cover with a lock: "Win it in Pizza Rock!" */
+  private lockOverlay(box: Phaser.GameObjects.Container, w: number, h: number) {
+    const g = this.add.graphics();
+    g.fillStyle(0x0a0420, 0.72);
+    g.fillRoundedRect(-w / 2, -h / 2, w, h, 30);
+    // padlock
+    g.fillStyle(0xffd633, 1);
+    g.fillRoundedRect(-24, -22, 48, 38, 8);
+    g.lineStyle(8, 0xffd633, 1);
+    g.beginPath();
+    g.arc(0, -22, 16, Math.PI, 0, false);
+    g.strokePath();
+    const t = this.add
+      .text(0, h / 2 - 42, 'Win it in\nPizza Rock!', { fontFamily: FONT, fontSize: '22px', fontStyle: '700', color: '#ffffff', align: 'center' })
+      .setOrigin(0.5);
+    box.add([g, t]);
+  }
+
+  private shakeLocked() {
+    this.cameras.main.shake(120, 0.003);
   }
 
   /** One row of color dots for each part that can change color. */

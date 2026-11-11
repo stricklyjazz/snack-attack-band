@@ -7,6 +7,7 @@ import {
   INSTRUMENT_ART,
   defaultCharacter,
   hatFit,
+  partUnlocked,
   randomCharacter,
   swatchFor,
   validCharacter,
@@ -14,10 +15,20 @@ import {
 import { INSTRUMENTS } from './songWorld';
 
 describe('character', () => {
-  it('has the parts that were drawn', () => {
+  it('has the parts that were drawn (plus the Pizza Rock prizes)', () => {
     expect(HEADS).toHaveLength(5);
-    expect(BODIES).toHaveLength(3);
-    expect(HATS).toHaveLength(5);
+    expect(BODIES).toHaveLength(4);
+    expect(HATS).toHaveLength(7);
+  });
+
+  it('prize parts stay locked until Brain Freeze is beaten in Pizza Rock', () => {
+    const chef = HATS.find((h) => h.id === 'hat_chef')!;
+    expect(partUnlocked(chef, [])).toBe(false);
+    expect(partUnlocked(chef, ['disco_club', 'pizza_rock'])).toBe(true);
+    for (let i = 0; i < 50; i++) {
+      const c = randomCharacter('Zoe');
+      expect(c.body === 'body_rockjacket' || c.hat === 'hat_chef' || c.hat === 'hat_bandana').toBe(false);
+    }
   });
 
   it('every instrument in My Song World has art', () => {

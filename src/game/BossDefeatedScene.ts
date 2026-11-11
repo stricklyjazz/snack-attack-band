@@ -25,6 +25,7 @@ const PINK = 0xff4f9a;
 const NAVY_TEXT = '#3c145a';
 
 const PRIZE = { x: 1650, y: 640 };
+const PIZZA_PRIZES = ['hat_chef', 'hat_bandana', 'body_rockjacket']; // Character Maker items won in Pizza Rock
 const DANCE = [
   { pose: 'cheer', flip: false },
   { pose: 'dab', flip: false },
@@ -58,6 +59,9 @@ export default class BossDefeatedScene extends Phaser.Scene {
   preload() {
     this.load.image(`stage_${this.world}`, `backgrounds/${this.world}.png`);
     for (const pose of ['cheer', 'dab']) this.load.image(`chip_${pose}`, `characters/chip/chip_${pose}.png`);
+    if (this.world === 'pizza_rock') {
+      for (const id of PIZZA_PRIZES) this.load.image(`ch_${id}`, `character/${id}.png`);
+    }
     const id = this.boss.id;
     this.load.image(`${id}_defeated`, `characters/${id}/${id}_defeated.png`);
   }
@@ -273,6 +277,7 @@ export default class BossDefeatedScene extends Phaser.Scene {
         this.prize.setVisible(false);
         // Brain Freeze's prize in Disco Club: My Song World!
         if (this.world === 'disco_club') this.showSongWorldPrize();
+        else if (this.world === 'pizza_rock') this.showOutfitPrize();
         else this.toNewMember();
       },
     });
@@ -282,6 +287,87 @@ export default class BossDefeatedScene extends Phaser.Scene {
     this.cameras.main.fadeOut(300, 0, 0, 0);
     this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
       this.scene.start('NewMemberScene', { world: this.world });
+    });
+  }
+
+  /** Pizza Rock prize: "NEW OUTFITS UNLOCKED!" with the chef hat, bandana and rock jacket. */
+  private showOutfitPrize() {
+    const root = this.root;
+    root.add(this.add.rectangle(960, 540, 1920, 1080, 0x0a0420, 0.82));
+    const top = this.add.text(960, 150, 'YOU UNLOCKED', { fontFamily: FONT, fontSize: '48px', fontStyle: '700', color: '#ffd633' }).setOrigin(0.5);
+    const w = 960;
+    const h = 110;
+    const bg = this.add.graphics();
+    bg.fillStyle(PINK, 1);
+    bg.fillRoundedRect(-w / 2, -h / 2, w, h, h / 2);
+    bg.lineStyle(6, 0xffffff, 1);
+    bg.strokeRoundedRect(-w / 2, -h / 2, w, h, h / 2);
+    const bt = this.add.text(0, 3, 'NEW OUTFITS!', { fontFamily: FONT, fontSize: '70px', fontStyle: '700', color: '#ffffff' }).setOrigin(0.5);
+    const banner = this.add.container(960, 235, [bg, bt]);
+    root.add([top, banner]);
+    banner.setScale(0.3);
+    this.tweens.add({ targets: banner, scale: 1, duration: 450, ease: 'Back.easeOut' });
+
+    const names = ['Pizza chef hat', 'Rock star bandana', 'Rock star jacket'];
+    PIZZA_PRIZES.forEach((id, i) => {
+      const x = 560 + i * 400;
+      const card = this.add.container(x, 560);
+      const g = this.add.graphics();
+      g.fillStyle(0xfff4c8, 1);
+      g.fillRoundedRect(-160, -200, 320, 400, 34);
+      g.lineStyle(7, YELLOW, 1);
+      g.strokeRoundedRect(-160, -200, 320, 400, 34);
+      const img = this.add.image(0, -20, `ch_${id}`);
+      img.setScale(Math.min(250 / img.width, 300 / img.height));
+      const label = this.add.text(0, 165, names[i], { fontFamily: FONT, fontSize: '28px', fontStyle: '700', color: NAVY_TEXT }).setOrigin(0.5);
+      card.add([g, img, label]);
+      root.add(card);
+      card.setScale(0);
+      this.tweens.add({ targets: card, scale: 1, duration: 420, delay: 350 + i * 220, ease: 'Back.easeOut' });
+      this.tweens.add({ targets: img, angle: { from: -4, to: 4 }, duration: 600, yoyo: true, repeat: -1, delay: i * 150, ease: 'Sine.easeInOut' });
+    });
+    const where = this.add
+      .text(960, 840, 'Try them on in the Character Maker (My Songs > Character)!', { fontFamily: FONT, fontSize: '30px', fontStyle: '700', color: '#ffffff' })
+      .setOrigin(0.5);
+    root.add(where);
+    this.awesomeButton();
+  }
+
+  /** "Awesome!" button that goes on to the new band member. */
+  private awesomeButton() {
+    const root = this.root;
+    const bw = 380;
+    const bh = 96;
+    const btn = this.add.container(960, 985);
+    const g = this.add.graphics();
+    g.fillStyle(YELLOW, 1);
+    g.fillRoundedRect(-bw / 2, -bh / 2, bw, bh, bh / 2);
+    g.lineStyle(5, 0xffffff, 1);
+    g.strokeRoundedRect(-bw / 2, -bh / 2, bw, bh, bh / 2);
+    btn.add([g, this.add.text(0, 1, 'Awesome!', { fontFamily: FONT, fontSize: '48px', fontStyle: '700', color: NAVY_TEXT }).setOrigin(0.5)]);
+    btn.setSize(bw, bh);
+    root.add(btn);
+    btn.setAlpha(0);
+    let ready = false;
+    this.tweens.add({
+      targets: btn,
+      alpha: 1,
+      duration: 300,
+      delay: 1200,
+      onComplete: () => {
+        ready = true;
+        btn.setInteractive({ useHandCursor: true });
+        this.tweens.add({ targets: btn, scale: 1.05, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      },
+    });
+    const go = () => {
+      if (!ready) return;
+      ready = false;
+      this.toNewMember();
+    };
+    btn.on('pointerdown', go);
+    onWindowKey(this, (e) => {
+      if (e.key === 'Enter' || e.key === ' ') go();
     });
   }
 

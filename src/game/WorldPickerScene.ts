@@ -220,7 +220,7 @@ export default class WorldPickerScene extends Phaser.Scene {
 
     // Boss beaten? The new band member stands next to them (Dottie next to Chip)
     const joiner = bossOf(world.id)?.newMember.id;
-    if (unlocked && joiner && isBossBeaten(save, world.id)) {
+    if (unlocked && joiner && joiner !== world.member && isBossBeaten(save, world.id)) {
       member.setX(x - 52);
       const friend = this.add.image(x + 58, MEMBER_FEET_Y + 2, `${joiner}_idle`).setOrigin(0.5, 1);
       const friendScale = (MEMBER_HEIGHT * 0.94) / friend.height;
@@ -401,7 +401,7 @@ export default class WorldPickerScene extends Phaser.Scene {
     // else goes straight to the song.
     // Every song done but the boss still waiting? Then it's boss time.
     if (bossWaiting(getSave(this), world.id)) {
-      this.goTo('BossScene', { world: world.id });
+      this.goTo(bossOf(world.id)!.scene, { world: world.id });
       return;
     }
     const { step: index, song } = nextPlace(getSave(this), world.id);

@@ -395,7 +395,11 @@ export default class SongCompleteScene extends Phaser.Scene {
     }
     // End of the world: the boss concert, if the boss is still waiting
     if (bossWaiting(getSave(this), this.step.world)) {
-      return { label: 'Boss concert!', go: () => this.goTo('BossScene', { world: this.step.world }) };
+      const b = bossOf(this.step.world)!;
+      return {
+        label: b.scene === 'PizzaBossScene' ? 'Boss fight!' : 'Boss concert!',
+        go: () => this.goTo(b.scene, { world: this.step.world }),
+      };
     }
     return { label: 'Back to stages', go: () => this.goTo('WorldPickerScene') };
   }
