@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { pickCheer } from './cheers';
 import { bossHits, bossOf, makeBossFight, type Boss, type BossFight } from './boss';
 import DJKeyboard from './DJKeyboard';
 import FingerGuide from './FingerGuide';
@@ -17,7 +18,7 @@ import { beatBoss, getSave, updateSave } from './save';
  * - Wrong key: he teases (taunt pose). No penalty, no losing. He just waits.
  * - Finger Guide works here too (when it's on in Settings).
  * When his health is gone: he melts down (defeated pose), confetti, the star
- * says "YES!", then the "YOU BEAT BRAIN FREEZE!" screen opens (BossDefeatedScene).
+ * shows a cheer word (AWESOME!, YOU ROCK!...), then the "YOU BEAT BRAIN FREEZE!" screen opens (BossDefeatedScene).
  * (Sound comes later, designed together with you.)
  *
  * Start it with:  this.scene.start('BossScene', { world: 'disco_club' })
@@ -475,8 +476,12 @@ export default class BossScene extends Phaser.Scene {
     // The ice puddles melt away
     this.tweens.add({ targets: this.puddles, alpha: 0, duration: 900 });
 
-    // Star says YES! with confetti
-    this.targetLetter.setText('YES!').setFontSize(80).setScale(0.3).setAlpha(1);
+    // The star shows a word of encouragement, with confetti
+    const cheer = pickCheer(this.registry.get('lastCheer'));
+    this.registry.set('lastCheer', cheer);
+    this.targetLetter.setText(cheer).setFontSize(80).setStroke('#ffffff', 9);
+    this.targetLetter.setFontSize(Math.min(80, Math.floor((80 * 300) / this.targetLetter.width)));
+    this.targetLetter.setScale(0.3).setAlpha(1);
     this.tweens.add({ targets: this.targetLetter, scale: 1, duration: 350, ease: 'Back.easeOut' });
     this.tweens.add({ targets: this.target, angle: 360, scale: 1.15, duration: 800, ease: 'Cubic.easeOut' });
     this.burstSparkles(STAR.x, STAR.y);

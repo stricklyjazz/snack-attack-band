@@ -28,6 +28,7 @@ const JUMPS: Jump[] = [
   { key: '7', label: 'YOU BEAT BRAIN FREEZE!', scene: 'BossDefeatedScene', data: { world: 'disco_club' } },
   { key: '8', label: 'NEW BAND MEMBER! (Dottie)', scene: 'NewMemberScene', data: { world: 'disco_club' } },
   { key: '9', label: 'Pizza Rock NEW KEYS! (Lesson 6)', scene: 'NewKeysScene', data: { step: 7 } },
+  { key: '0', label: 'MEET THE BAND', scene: 'MeetBandScene', data: { from: 'TitleScene' } },
 ];
 
 /** Add the test menu to a scene (call it only when import.meta.env.DEV). */

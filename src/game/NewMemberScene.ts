@@ -11,7 +11,7 @@ import { WORLD_ORDER, getSave, nextPlace } from './save';
  *   swaps on the beat (dab, mirrored dab, perform, cheer), no bouncing.
  * - Name card: "Dottie Dough" / "Backup singer · Pop".
  * - "Next song" (or Enter): the first song of the next world (Pizza Rock).
- * - "Meet the band": wiggles for now (that screen isn't built yet).
+ * - "Meet the band": opens MEET THE BAND on top; Back returns here.
  * - Esc: back to the stages.
  *
  * Start it with:  this.scene.start('NewMemberScene', { world: 'disco_club' })
@@ -210,8 +210,9 @@ export default class NewMemberScene extends Phaser.Scene {
   private addButtons(root: Phaser.GameObjects.Container) {
     const meet = this.makeButton(root, 270, 985, 'Meet the band', false);
     meet.on('pointerdown', () => {
-      // Not built yet: a little "not yet" wiggle
-      this.tweens.add({ targets: meet, angle: { from: -4, to: 4 }, duration: 60, yoyo: true, repeat: 3, onComplete: () => meet.setAngle(0) });
+      if (this.leaving) return;
+      this.scene.launch('MeetBandScene', { from: 'NewMemberScene' });
+      this.scene.pause();
     });
     const next = this.makeButton(root, 1650, 985, 'Next song', true);
     next.on('pointerdown', () => this.nextSong());

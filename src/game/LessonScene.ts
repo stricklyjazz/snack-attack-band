@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { pickCheer } from './cheers';
 import DJKeyboard from './DJKeyboard';
 import FingerGuide from './FingerGuide';
 import {
@@ -28,7 +29,7 @@ import { getSave } from './save';
  * - Stars fill in as the song goes (at about 40%, 70% and 100%).
  * After the last note: the lights dim like a disco party (sweeping colored
  * beams, floating disco-ball spots, confetti, a spotlight on Chip), the star
- * says "YES!", Chip cheers, then the Song complete screen opens.
+ * shows a cheer word (YAY!, AWESOME!, GREAT!...), Chip cheers, then the Song complete screen opens.
  * (Sound comes later, designed together with you.)
  *
  * Settings used here: Show Keyboard (hides the DJ keyboard), Big Letters
@@ -257,8 +258,13 @@ export default class LessonScene extends Phaser.Scene {
 
     this.discoParty();
 
-    // The star says YES! and spins
-    this.targetLetter.setText('YES!').setFontSize(96).setScale(0.3).setAlpha(1);
+    // The star shows a word of encouragement (a different one each time) and spins.
+    // Long words get a white outline and shrink to fit.
+    const cheer = pickCheer(this.registry.get('lastCheer'));
+    this.registry.set('lastCheer', cheer);
+    this.targetLetter.setText(cheer).setFontSize(96).setStroke('#ffffff', 10);
+    this.targetLetter.setFontSize(Math.min(96, Math.floor((96 * 360) / this.targetLetter.width)));
+    this.targetLetter.setScale(0.3).setAlpha(1);
     this.tweens.add({ targets: this.targetLetter, scale: 1, duration: 350, ease: 'Back.easeOut' });
     this.tweens.add({ targets: this.target, angle: 360, scale: this.bigLetters ? 1.25 : 1.15, duration: 800, ease: 'Cubic.easeOut' });
     this.burstSparkles(1300, 250);
