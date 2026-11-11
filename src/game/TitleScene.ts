@@ -97,6 +97,7 @@ export default class TitleScene extends Phaser.Scene {
     this.addSoundButton(root);
     this.addSettingsButton(root);
     this.addBandButton(root);
+    this.addSnackimalsButton(root);
 
     // Gentle fade in
     this.cameras.main.fadeIn(400, 0, 0, 0);
@@ -288,6 +289,17 @@ export default class TitleScene extends Phaser.Scene {
       updateSave(this, (s) => ({ ...s, soundOn }));
       this.sound.mute = !soundOn;
       label.setText(soundOn ? 'Sound on' : 'Sound off');
+    });
+    root.add(pill);
+  }
+
+  /** "Snackimals" opens MY SNACKIMALS on top of the title screen. */
+  private addSnackimalsButton(root: Phaser.GameObjects.Container) {
+    const { pill } = this.makePill(375, 68, 'Snackimals');
+    pill.on('pointerdown', () => {
+      if (this.starting) return;
+      this.scene.launch('SnackimalsScene', { from: 'TitleScene' });
+      this.scene.pause();
     });
     root.add(pill);
   }

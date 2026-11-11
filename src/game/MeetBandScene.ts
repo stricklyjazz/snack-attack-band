@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { BAND, hasJoined, type BandMember } from './band';
+import { onWindowKey } from './keys';
 import { getSave } from './save';
 
 /*
@@ -115,10 +116,11 @@ export default class MeetBandScene extends Phaser.Scene {
         .setOrigin(0.5),
     );
 
-    const kb = this.input.keyboard;
-    kb?.on('keydown-ESC', () => this.back());
-    kb?.on('keydown-LEFT', () => this.step(-1));
-    kb?.on('keydown-RIGHT', () => this.step(1));
+    onWindowKey(this, (e) => {
+      if (e.key === 'Escape') this.back();
+      else if (e.key === 'ArrowLeft') this.step(-1);
+      else if (e.key === 'ArrowRight') this.step(1);
+    });
     this.cameras.main.fadeIn(250, 0, 0, 0);
   }
 

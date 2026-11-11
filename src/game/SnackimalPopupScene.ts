@@ -14,6 +14,9 @@ import { getSave, updateSave } from './save';
  *   Enter or "Done" saves, Esc or "Cancel" goes back.
  * - "Later" (or Esc): skip naming (it can be named later in My Snackimals).
  * After the last one, the screen underneath carries on.
+ * Rename mode ({ rename: true }, from My Snackimals): the banner says
+ * "NAME YOUR SNACKIMAL!", the typing box is open right away, and Done or
+ * Cancel goes straight back.
  *
  * Start it with:
  *   this.scene.launch('SnackimalPopupScene', { letters: ['F', 'J'], from: 'SongCompleteScene', world: 'disco_club' });
@@ -31,7 +34,7 @@ const NAVY_TEXT = '#3c145a';
 
 const BADGE = { x: 960, y: 492 };
 
-type Data = { letters?: string[]; from?: string; world?: string };
+type Data = { letters?: string[]; from?: string; world?: string; rename?: boolean };
 
 export default class SnackimalPopupScene extends Phaser.Scene {
   private letters: string[] = [];
@@ -48,6 +51,7 @@ export default class SnackimalPopupScene extends Phaser.Scene {
   private sideBtn!: { box: Phaser.GameObjects.Container; label: Phaser.GameObjects.Text };
   private cursorOn = true;
   private busy = false;
+  private rename = false;
 
   constructor() {
     super('SnackimalPopupScene');
@@ -62,6 +66,7 @@ export default class SnackimalPopupScene extends Phaser.Scene {
     this.naming = false;
     this.typed = '';
     this.busy = false;
+    this.rename = data?.rename === true;
   }
 
   preload() {
@@ -126,7 +131,7 @@ export default class SnackimalPopupScene extends Phaser.Scene {
     g.lineStyle(6, 0xffffff, 1);
     g.strokeRoundedRect(-w / 2, -h / 2, w, h, h / 2);
     const t = this.add
-      .text(0, 3, 'NEW SNACKIMAL!', { fontFamily: FONT, fontSize: '64px', fontStyle: '700', color: '#ffffff' })
+      .text(0, 3, this.rename ? 'NAME YOUR SNACKIMAL!' : 'NEW SNACKIMAL!', { fontFamily: FONT, fontSize: this.rename ? '56px' : '64px', fontStyle: '700', color: '#ffffff' })
       .setOrigin(0.5);
     const banner = this.add.container(960, 72, [g, t]);
     this.root.add(banner);
@@ -255,7 +260,8 @@ export default class SnackimalPopupScene extends Phaser.Scene {
     card.add([this.namePill, this.nameText]);
     this.card = card;
 
-    this.naming = false;
+    // Rename mode opens the typing box right away
+    this.naming = this.rename;
     this.typed = nicknameOf(getSave(this), s.letter) ?? '';
     this.setButtons();
     this.showName();
@@ -321,12 +327,17 @@ export default class SnackimalPopupScene extends Phaser.Scene {
     }
     this.setButtons();
     this.showName();
+    if (this.rename) {
+      this.busy = true; // no more clicks while it closes
+      this.time.delayedCall(name ? 600 : 0, () => this.next());
+    }
   }
 
   private pressSide() {
     if (this.busy) return;
     if (this.naming) {
-      // Cancel typing
+      // Cancel typing (in rename mode, that closes the pop-up)
+      if (this.rename) return this.next();
       this.naming = false;
       this.setButtons();
       this.showName();
