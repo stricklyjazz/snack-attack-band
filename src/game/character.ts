@@ -203,6 +203,11 @@ export const INSTRUMENT_ART: Record<string, InstrumentArt> = {
     parts: [{ name: 'fingers', x: 182, y: 81, px: 250, py: 140, dy: 7 }],
     whole: { rotate: 5 }, fx: [300, 330], effect: 'notes',
   },
+  Trumpet: {
+    id: 'inst_trumpet', w: 1517, h: 833, scale: 1.1, dy: 0,
+    mouth: { ax: 20, ay: 374, below: 0, dx: -0.05 },
+    parts: [], whole: { rotate: -6 }, fx: [1480, 380], effect: 'notes',
+  },
   'DJ decks': {
     id: 'inst_dj', w: 488, h: 361, scale: 1.05, dy: 0.02,
     parts: [{ name: 'scratch', x: 305, y: 0, px: 385, py: 125, dx: -16, rotate: -10 }],

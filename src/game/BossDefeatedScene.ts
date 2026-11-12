@@ -68,6 +68,7 @@ export default class BossDefeatedScene extends Phaser.Scene {
     this.load.image(`stage_${this.world}`, `backgrounds/${this.world}.png`);
     for (const pose of ['cheer', 'dab']) this.load.image(`chip_${pose}`, `characters/chip/chip_${pose}.png`);
     for (const id of OUTFIT_PRIZES[this.world] ?? []) this.load.image(`ch_${id}`, `character/${id}.png`);
+    if (this.world === 'cheese_jazz') this.load.image('ch_inst_trumpet', 'character/inst_trumpet.png');
     const id = this.boss.id;
     this.load.image(`${id}_defeated`, `characters/${id}/${id}_defeated.png`);
   }
@@ -285,6 +286,7 @@ export default class BossDefeatedScene extends Phaser.Scene {
         if (this.world === 'disco_club') this.showSongWorldPrize();
         else if (OUTFIT_PRIZES[this.world]) this.showOutfitPrize();
         else if (this.world === 'ice_cream_disco') this.showGenrePrize();
+        else if (this.world === 'cheese_jazz') this.showInstrumentPrize();
         else this.toNewMember();
       },
     });
@@ -378,6 +380,54 @@ export default class BossDefeatedScene extends Phaser.Scene {
     root.add(
       this.add
         .text(960, 840, 'Pick it in My Songs > Genre!', { fontFamily: FONT, fontSize: '32px', fontStyle: '700', color: '#ffffff' })
+        .setOrigin(0.5),
+    );
+    this.awesomeButton();
+  }
+
+  /** Cheese Jazz prize: a new My Song World instrument, the TRUMPET, with music notes floating out. */
+  private showInstrumentPrize() {
+    const root = this.root;
+    root.add(this.add.rectangle(960, 540, 1920, 1080, 0x0a0420, 0.85));
+    const top = this.add
+      .text(960, 150, 'YOU UNLOCKED A NEW INSTRUMENT', { fontFamily: FONT, fontSize: '46px', fontStyle: '700', color: '#ffd633' })
+      .setOrigin(0.5);
+    const w = 760;
+    const h = 130;
+    const g = this.add.graphics();
+    g.fillStyle(0xff8a1a, 1);
+    g.fillRoundedRect(-w / 2, -h / 2, w, h, h / 2);
+    g.lineStyle(6, 0xffffff, 1);
+    g.strokeRoundedRect(-w / 2, -h / 2, w, h, h / 2);
+    const t = this.add.text(0, 4, 'TRUMPET!', { fontFamily: FONT, fontSize: '92px', fontStyle: '700', color: '#ffffff' }).setOrigin(0.5);
+    const banner = this.add.container(960, 260, [g, t]);
+    root.add([top, banner]);
+    banner.setScale(0.3);
+    this.tweens.add({ targets: banner, scale: 1, duration: 450, ease: 'Back.easeOut' });
+
+    // the trumpet, tooting
+    const glow = this.add.circle(960, 590, 260, YELLOW, 0.18);
+    const horn = this.add.image(940, 590, 'ch_inst_trumpet');
+    const k = 620 / horn.width;
+    horn.setScale(k * 0.3);
+    root.add([glow, horn]);
+    this.tweens.add({ targets: horn, scale: k, duration: 500, delay: 200, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: horn, angle: { from: -4, to: -10 }, duration: 260, yoyo: true, repeat: -1, delay: 700, ease: 'Sine.easeInOut' });
+    this.tweens.add({ targets: glow, alpha: { from: 0.6, to: 1 }, duration: 600, yoyo: true, repeat: -1 });
+    // music notes float out of the bell
+    const bellX = 940 + 0.47 * 620;
+    const toot = () => {
+      if (!this.scene.isActive()) return;
+      const n = this.add
+        .text(bellX, 570, Phaser.Math.RND.pick(['♪', '♫']), { fontFamily: 'Arial', fontSize: '64px', color: Phaser.Math.RND.pick(['#ffd633', '#ff8fc8', '#7fd8ff']), stroke: '#12082d', strokeThickness: 6 })
+        .setOrigin(0.5);
+      root.add(n);
+      this.tweens.add({ targets: n, x: bellX + Phaser.Math.Between(80, 200), y: 570 - Phaser.Math.Between(120, 260), alpha: 0, angle: 20, duration: 1200, onComplete: () => n.destroy() });
+    };
+    this.time.addEvent({ delay: 380, loop: true, startAt: 0, callback: toot });
+    root.add(
+      this.add
+        .text(960, 840, 'Pick it in My Songs > Instrument!', { fontFamily: FONT, fontSize: '32px', fontStyle: '700', color: '#ffffff' })
         .setOrigin(0.5),
     );
     this.awesomeButton();

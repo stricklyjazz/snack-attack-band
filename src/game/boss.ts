@@ -75,6 +75,16 @@ export const BOSSES: Record<string, Boss> = {
     newMember: { id: 'nana', name: 'Nana Jam', role: 'Ukulele', style: 'Reggae' },
     scene: 'FruitBossScene',
   },
+  cheese_jazz: {
+    id: 'brain_freeze',
+    name: 'Brain Freeze',
+    world: 'cheese_jazz',
+    upToLesson: 15,
+    length: 40, // plenty of letters: a cooled-down pot has to be heated again
+    frozenEvery: 0,
+    newMember: { id: 'gus', name: 'Gouda Gus', role: 'Saxophone', style: 'Jazz' },
+    scene: 'CheeseBossScene',
+  },
 };
 
 /** The boss of a world (or undefined if that world has no boss yet). */

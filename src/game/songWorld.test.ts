@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { keysLearnedBy } from './newKeys';
 import { beatBoss, emptySave } from './save';
-import { GENRES, genreUnlocked, INSTRUMENTS, defaultSongSetup, makeCustomSong, songWorldUnlocked, surpriseStage } from './songWorld';
+import { GENRES, genreUnlocked, instrumentUnlocked, INSTRUMENTS, defaultSongSetup, makeCustomSong, songWorldUnlocked, surpriseStage } from './songWorld';
 
 describe('my song world', () => {
   it('has 25 music styles (Dubstep is a prize) and 6 instruments', () => {
@@ -10,7 +10,10 @@ describe('my song world', () => {
     expect(genreUnlocked('Dubstep', [])).toBe(false);
     expect(genreUnlocked('Dubstep', ['ice_cream_disco'])).toBe(true);
     expect(genreUnlocked('Pop', [])).toBe(true);
-    expect(INSTRUMENTS).toHaveLength(6);
+    expect(INSTRUMENTS).toHaveLength(7);
+    expect(instrumentUnlocked('Trumpet', [])).toBe(false);
+    expect(instrumentUnlocked('Trumpet', ['cheese_jazz'])).toBe(true);
+    expect(instrumentUnlocked('Mic', [])).toBe(true);
   });
 
   it('opens after Brain Freeze is beaten', () => {

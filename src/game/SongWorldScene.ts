@@ -8,6 +8,7 @@ import {
   GENRES,
   genreUnlocked,
   INSTRUMENTS,
+  instrumentUnlocked,
   LEVELS,
   LIGHTS,
   defaultSongSetup,
@@ -447,25 +448,46 @@ export default class SongWorldScene extends Phaser.Scene {
 
   private pageInstrument(page: Phaser.GameObjects.Container) {
     this.heading(page, 'What do you play?');
+    const beaten = getSave(this).bossesBeaten ?? [];
     INSTRUMENTS.forEach((n, i) => {
-      const cx = 1130 + (i % 3) * 270;
-      const cy = 440 + Math.floor(i / 3) * 250;
+      const cx = 1085 + (i % 4) * 210;
+      const cy = 440 + Math.floor(i / 4) * 250;
       const on = n === this.setup.instrument;
+      const open = instrumentUnlocked(n, beaten);
       const box = this.add.container(cx, cy);
       const g = this.add.graphics();
       g.fillStyle(on ? 0xfff4c8 : OFF_FILL, 1);
-      g.fillRoundedRect(-115, -100, 230, 200, 30);
+      g.fillRoundedRect(-97, -100, 194, 200, 30);
       g.lineStyle(on ? 7 : 2, on ? YELLOW : 0xffffff, 1);
-      g.strokeRoundedRect(-115, -100, 230, 200, 30);
+      g.strokeRoundedRect(-97, -100, 194, 200, 30);
       const pic = this.add.image(0, -18, `ch_${INSTRUMENT_ART[n].id}`);
-      pic.setScale(Math.min(170 / pic.width, 130 / pic.height));
+      pic.setScale(Math.min(160 / pic.width, 125 / pic.height));
       const label = this.add
-        .text(0, 72, n, { fontFamily: FONT, fontSize: '28px', fontStyle: '700', color: on ? NAVY_TEXT : '#ffffff' })
+        .text(0, 72, n, { fontFamily: FONT, fontSize: n.length > 8 ? '24px' : '28px', fontStyle: '700', color: on ? NAVY_TEXT : '#ffffff' })
         .setOrigin(0.5);
       box.add([g, pic, label]);
-      box.setSize(230, 200);
+      if (!open) {
+        // a prize instrument: dark with a padlock until its boss is beaten
+        const cover = this.add.graphics();
+        cover.fillStyle(0x0a0420, 0.72);
+        cover.fillRoundedRect(-97, -100, 194, 200, 30);
+        cover.fillStyle(YELLOW, 1);
+        cover.fillRoundedRect(-22, -40, 44, 34, 8);
+        cover.lineStyle(7, YELLOW, 1);
+        cover.beginPath();
+        cover.arc(0, -40, 14, Math.PI, 0, false);
+        cover.strokePath();
+        const hint = this.add
+          .text(0, 40, 'Win it in\nCheese Jazz!', { fontFamily: FONT, fontSize: '20px', fontStyle: '700', color: '#ffffff', align: 'center' })
+          .setOrigin(0.5);
+        box.add([cover, hint]);
+      }
+      box.setSize(194, 200);
       box.setInteractive({ useHandCursor: true });
-      box.on('pointerdown', () => this.change({ instrument: n }));
+      box.on('pointerdown', () => {
+        if (open) this.change({ instrument: n });
+        else this.cameras.main.shake(120, 0.003);
+      });
       page.add(box);
     });
   }

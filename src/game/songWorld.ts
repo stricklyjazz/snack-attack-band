@@ -32,7 +32,16 @@ export const LEVELS: { id: Level; name: string; about: string }[] = [
   { id: 'hard', name: 'Hard', about: 'Longer words' },
 ];
 
-export const INSTRUMENTS = ['Mic', 'Guitar', 'Drums', 'Keyboard', 'Saxophone', 'DJ decks'];
+export const INSTRUMENTS = ['Mic', 'Guitar', 'Drums', 'Keyboard', 'Saxophone', 'DJ decks', 'Trumpet'];
+
+/** Instruments that are prizes: instrument -> the world whose boss unlocks it. */
+export const PRIZE_INSTRUMENTS: Record<string, string> = { Trumpet: 'cheese_jazz' };
+
+/** Can this instrument be picked yet? */
+export function instrumentUnlocked(instrument: string, bossesBeaten: string[]): boolean {
+  const world = PRIZE_INSTRUMENTS[instrument];
+  return !world || bossesBeaten.includes(world);
+}
 
 /** Stage light colors. */
 export const LIGHTS = [0xff4f9a, 0x7fd8ff, 0x78dc8c, 0xffd633, 0xb68cff, 0xff8a3d];
