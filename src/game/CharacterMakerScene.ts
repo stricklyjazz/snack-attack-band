@@ -34,6 +34,8 @@ import { cleanName } from './snackimals';
  *   this.scene.pause();
  */
 
+/** World names for the locked prize cards. */
+const PRIZE_WORLD_NAMES: Record<string, string> = { pizza_rock: 'Pizza Rock', fruit_reggae: 'Fruit Reggae' };
 const DESIGN_W = 1920;
 const DESIGN_H = 1080;
 const FONT = 'Poppins, "Arial Rounded MT Bold", Arial, sans-serif';
@@ -278,14 +280,14 @@ export default class CharacterMakerScene extends Phaser.Scene {
       const open = partUnlocked(b, this.beaten());
       this.card(
         page,
-        1062 + i * 225,
+        1044 + i * 178,
         530,
-        200,
+        168,
         420,
         b.id === this.ch.body,
         (box) => {
-          this.picture(box, `ch_${b.id}`, 165, 380);
-          if (!open) this.lockOverlay(box, 200, 420);
+          this.picture(box, `ch_${b.id}`, 140, 370);
+          if (!open) this.lockOverlay(box, 168, 420, b.unlock);
         },
         () => (open ? this.change({ ...this.ch, body: b.id }) : this.shakeLocked()),
       );
@@ -300,15 +302,15 @@ export default class CharacterMakerScene extends Phaser.Scene {
       const open = !part || partUnlocked(part, this.beaten());
       this.card(
         page,
-        1062 + (i % 4) * 225,
-        420 + Math.floor(i / 4) * 245,
-        200,
+        1044 + (i % 5) * 178,
+        420 + Math.floor(i / 5) * 245,
+        168,
         215,
         id === this.ch.hat,
         (box) => {
-          if (id) this.picture(box, `ch_${id}`, 165, 165);
-          else box.add(this.add.text(0, 0, 'No hat', { fontFamily: FONT, fontSize: '32px', fontStyle: '700', color: '#ffffff' }).setOrigin(0.5));
-          if (!open) this.lockOverlay(box, 200, 215);
+          if (id) this.picture(box, `ch_${id}`, 140, 160);
+          else box.add(this.add.text(0, 0, 'No hat', { fontFamily: FONT, fontSize: '30px', fontStyle: '700', color: '#ffffff' }).setOrigin(0.5));
+          if (!open) this.lockOverlay(box, 168, 215, part?.unlock);
         },
         () => (open ? this.change({ ...this.ch, hat: id }) : this.shakeLocked()),
       );
@@ -320,8 +322,9 @@ export default class CharacterMakerScene extends Phaser.Scene {
     return getSave(this).bossesBeaten ?? [];
   }
 
-  /** A dark cover with a lock: "Win it in Pizza Rock!" */
-  private lockOverlay(box: Phaser.GameObjects.Container, w: number, h: number) {
+  /** A dark cover with a lock: "Win it in Pizza Rock!" (or the prize's own world) */
+  private lockOverlay(box: Phaser.GameObjects.Container, w: number, h: number, world?: string) {
+    const place = PRIZE_WORLD_NAMES[world ?? ''] ?? 'a boss fight';
     const g = this.add.graphics();
     g.fillStyle(0x0a0420, 0.72);
     g.fillRoundedRect(-w / 2, -h / 2, w, h, 30);
@@ -333,7 +336,7 @@ export default class CharacterMakerScene extends Phaser.Scene {
     g.arc(0, -22, 16, Math.PI, 0, false);
     g.strokePath();
     const t = this.add
-      .text(0, h / 2 - 42, 'Win it in\nPizza Rock!', { fontFamily: FONT, fontSize: '22px', fontStyle: '700', color: '#ffffff', align: 'center' })
+      .text(0, h / 2 - 42, `Win it in\n${place}!`, { fontFamily: FONT, fontSize: '22px', fontStyle: '700', color: '#ffffff', align: 'center' })
       .setOrigin(0.5);
     box.add([g, t]);
   }

@@ -3,11 +3,11 @@ import { bossHits, bossOf, makeBossFight } from './boss';
 import { keysLearnedBy } from './newKeys';
 
 describe('boss', () => {
-  it('Disco Club and Pizza Rock have bosses, later worlds not yet', () => {
+  it('the first four worlds have bosses, later worlds not yet', () => {
     expect(bossOf('disco_club')?.name).toBe('Brain Freeze');
     expect(bossOf('pizza_rock')?.scene).toBe('PizzaBossScene');
     expect(bossOf('ice_cream_disco')?.scene).toBe('IceCreamBossScene');
-    expect(bossOf('fruit_reggae')).toBeUndefined();
+    expect(bossOf('cheese_jazz')).toBeUndefined();
   });
 
   it('the Pizza Rock fight uses the top row letters too, with no frozen letters', () => {
@@ -25,6 +25,15 @@ describe('boss', () => {
     const { letters } = makeBossFight('ice_cream_disco');
     for (const k of ['W', 'O', 'Q', 'P']) expect(letters).toContain(k);
     expect(bossOf('ice_cream_disco')?.newMember.name).toBe('Rocky');
+  });
+
+  it('the fruit smoothie uses V, M and C at least twice, and Nana Jam joins after', () => {
+    for (let run = 0; run < 100; run++) {
+      const { letters } = makeBossFight('fruit_reggae');
+      for (const k of ['V', 'M', 'C']) expect(letters.filter((x) => x === k).length).toBeGreaterThan(1);
+    }
+    expect(bossOf('fruit_reggae')?.newMember.name).toBe('Nana Jam');
+    expect(bossOf('fruit_reggae')?.scene).toBe('FruitBossScene');
   });
 
   it('beating Brain Freeze in Pizza Rock brings Slice King', () => {

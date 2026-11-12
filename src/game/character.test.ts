@@ -17,8 +17,8 @@ import { INSTRUMENTS } from './songWorld';
 describe('character', () => {
   it('has the parts that were drawn (plus the Pizza Rock prizes)', () => {
     expect(HEADS).toHaveLength(5);
-    expect(BODIES).toHaveLength(4);
-    expect(HATS).toHaveLength(7);
+    expect(BODIES).toHaveLength(5);
+    expect(HATS).toHaveLength(9);
   });
 
   it('prize parts stay locked until Brain Freeze is beaten in Pizza Rock', () => {
@@ -27,7 +27,7 @@ describe('character', () => {
     expect(partUnlocked(chef, ['disco_club', 'pizza_rock'])).toBe(true);
     for (let i = 0; i < 50; i++) {
       const c = randomCharacter('Zoe');
-      expect(c.body === 'body_rockjacket' || c.hat === 'hat_chef' || c.hat === 'hat_bandana').toBe(false);
+      expect(c.body === 'body_rockjacket' || c.body === 'body_tropical' || c.hat === 'hat_chef' || c.hat === 'hat_bandana' || c.hat === 'hat_rasta' || c.hat === 'hat_straw').toBe(false);
     }
   });
 

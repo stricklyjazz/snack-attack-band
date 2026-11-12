@@ -73,6 +73,15 @@ export const BODIES: BodyPart[] = [
     shoes: { test: 'red', y0: 0.8, y1: 1.01 },
     unlock: 'pizza_rock',
   },
+  {
+    id: 'body_tropical',
+    name: 'Tropical shirt',
+    hands: [367, 465],
+    shirt: { test: 'red', y0: 0, y1: 0.58 },
+    pants: { test: 'blue', y0: 0.5, y1: 0.7 },
+    shoes: { test: 'red', y0: 0.66, y1: 1.01 },
+    unlock: 'fruit_reggae',
+  },
 ];
 
 export type HeadPart = { id: string; name: string; mouth: number; flavor?: ColorZone; sink?: number }; // mouth: how far down the head the mouth is (0-1)
@@ -95,6 +104,8 @@ export const HATS: HatPart[] = [
   { id: 'hat_bow', name: 'Bow', color: { test: 'pink', y0: 0, y1: 1.01 } },
   { id: 'hat_chef', name: 'Chef hat', color: { test: 'red', y0: 0, y1: 1.01 }, unlock: 'pizza_rock' },
   { id: 'hat_bandana', name: 'Bandana', color: { test: 'red', y0: 0, y1: 1.01 }, unlock: 'pizza_rock' },
+  { id: 'hat_rasta', name: 'Rasta beanie', color: { test: 'red', y0: 0, y1: 1.01 }, unlock: 'fruit_reggae' },
+  { id: 'hat_straw', name: 'Straw hat', color: { test: 'red', y0: 0, y1: 1.01 }, unlock: 'fruit_reggae' }, // the ribbon
 ];
 
 /** Is this part free to use? (prize parts need their world's boss beaten) */
@@ -203,6 +214,8 @@ export const INSTRUMENT_ART: Record<string, InstrumentArt> = {
 export function hatFit(head: string, hat: string): { width: number; above: number } {
   if (hat === 'hat_bandana') return head === 'head_pizza' ? { width: 1.05, above: 0.6 } : { width: 0.9, above: 0.55 };
   if (hat === 'hat_chef' && head === 'head_pizza') return { width: 1.0, above: 0.75 };
+  if (hat === 'hat_straw') return head === 'head_pizza' ? { width: 1.15, above: 0.5 } : { width: 0.95, above: 0.48 };
+  if (hat === 'hat_rasta') return head === 'head_pizza' ? { width: 1.0, above: 0.72 } : { width: 0.78, above: 0.5 };
   if (head === 'head_pizza') {
     if (hat === 'hat_beanie') return { width: 1.0, above: 0.78 };
     if (hat !== 'hat_bow') return { width: 1.0, above: 0.62 }; // cover the wide crust

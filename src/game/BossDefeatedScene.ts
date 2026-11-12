@@ -25,7 +25,15 @@ const PINK = 0xff4f9a;
 const NAVY_TEXT = '#3c145a';
 
 const PRIZE = { x: 1650, y: 640 };
-const PIZZA_PRIZES = ['hat_chef', 'hat_bandana', 'body_rockjacket']; // Character Maker items won in Pizza Rock
+const PRIZE_NAMES: Record<string, string[]> = {
+  pizza_rock: ['Pizza chef hat', 'Rock star bandana', 'Rock star jacket'],
+  fruit_reggae: ['Rasta beanie', 'Straw sun hat', 'Tropical shirt'],
+};
+// Character Maker items won from Brain Freeze, per world
+const OUTFIT_PRIZES: Record<string, string[]> = {
+  pizza_rock: ['hat_chef', 'hat_bandana', 'body_rockjacket'],
+  fruit_reggae: ['hat_rasta', 'hat_straw', 'body_tropical'],
+};
 const DANCE = [
   { pose: 'cheer', flip: false },
   { pose: 'dab', flip: false },
@@ -59,9 +67,7 @@ export default class BossDefeatedScene extends Phaser.Scene {
   preload() {
     this.load.image(`stage_${this.world}`, `backgrounds/${this.world}.png`);
     for (const pose of ['cheer', 'dab']) this.load.image(`chip_${pose}`, `characters/chip/chip_${pose}.png`);
-    if (this.world === 'pizza_rock') {
-      for (const id of PIZZA_PRIZES) this.load.image(`ch_${id}`, `character/${id}.png`);
-    }
+    for (const id of OUTFIT_PRIZES[this.world] ?? []) this.load.image(`ch_${id}`, `character/${id}.png`);
     const id = this.boss.id;
     this.load.image(`${id}_defeated`, `characters/${id}/${id}_defeated.png`);
   }
@@ -277,7 +283,7 @@ export default class BossDefeatedScene extends Phaser.Scene {
         this.prize.setVisible(false);
         // Brain Freeze's prize in Disco Club: My Song World!
         if (this.world === 'disco_club') this.showSongWorldPrize();
-        else if (this.world === 'pizza_rock') this.showOutfitPrize();
+        else if (OUTFIT_PRIZES[this.world]) this.showOutfitPrize();
         else if (this.world === 'ice_cream_disco') this.showGenrePrize();
         else this.toNewMember();
       },
@@ -291,7 +297,7 @@ export default class BossDefeatedScene extends Phaser.Scene {
     });
   }
 
-  /** Pizza Rock prize: "NEW OUTFITS UNLOCKED!" with the chef hat, bandana and rock jacket. */
+  /** Outfit prize (Pizza Rock, Fruit Reggae): "NEW OUTFITS!" with three Character Maker items. */
   private showOutfitPrize() {
     const root = this.root;
     root.add(this.add.rectangle(960, 540, 1920, 1080, 0x0a0420, 0.82));
@@ -309,8 +315,8 @@ export default class BossDefeatedScene extends Phaser.Scene {
     banner.setScale(0.3);
     this.tweens.add({ targets: banner, scale: 1, duration: 450, ease: 'Back.easeOut' });
 
-    const names = ['Pizza chef hat', 'Rock star bandana', 'Rock star jacket'];
-    PIZZA_PRIZES.forEach((id, i) => {
+    const names = PRIZE_NAMES[this.world] ?? [];
+    OUTFIT_PRIZES[this.world].forEach((id, i) => {
       const x = 560 + i * 400;
       const card = this.add.container(x, 560);
       const g = this.add.graphics();

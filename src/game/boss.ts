@@ -50,7 +50,7 @@ export const BOSSES: Record<string, Boss> = {
     name: 'Brain Freeze',
     world: 'pizza_rock',
     upToLesson: 8,
-    length: 28, // 14 letters, each at least twice
+    length: 28, // Pizza Rock's 6 new letters at least twice each, home row letters fill in
     frozenEvery: 0, // no frozen letters: snowballs instead
     newMember: { id: 'slice', name: 'Slice King', role: 'Lead guitar', style: 'Rock and Roll' },
     scene: 'PizzaBossScene',
@@ -64,6 +64,16 @@ export const BOSSES: Record<string, Boss> = {
     frozenEvery: 0,
     newMember: { id: 'rocky', name: 'Rocky', role: 'Keyboard', style: 'R&B' },
     scene: 'IceCreamBossScene',
+  },
+  fruit_reggae: {
+    id: 'brain_freeze',
+    name: 'Brain Freeze',
+    world: 'fruit_reggae',
+    upToLesson: 12,
+    length: 40, // plenty of letters: splashed-out smoothie has to be filled again
+    frozenEvery: 0,
+    newMember: { id: 'nana', name: 'Nana Jam', role: 'Ukulele', style: 'Reggae' },
+    scene: 'FruitBossScene',
   },
 };
 
