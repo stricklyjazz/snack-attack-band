@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { bossHits, bossOf, makeBossFight } from './boss';
+import { FINALE_WORDS, bossHits, bossOf, makeBossFight, makeFinaleFight } from './boss';
 import { keysLearnedBy } from './newKeys';
 
 describe('boss', () => {
-  it('the first five worlds have bosses, the Grand Concert Hall not yet', () => {
+  it('all six worlds have a boss', () => {
     expect(bossOf('disco_club')?.name).toBe('Brain Freeze');
     expect(bossOf('pizza_rock')?.scene).toBe('PizzaBossScene');
     expect(bossOf('ice_cream_disco')?.scene).toBe('IceCreamBossScene');
-    expect(bossOf('grand_concert_hall')).toBeUndefined();
+    expect(bossOf('grand_concert_hall')?.scene).toBe('FinaleBossScene');
   });
 
   it('the Pizza Rock fight uses the top row letters too, with no frozen letters', () => {
@@ -88,5 +88,24 @@ describe('boss', () => {
     expect(fight.frozen[4]).toBe(true);
     expect(fight.frozen[19]).toBe(true);
     expect(bossHits(fight)).toBe(24);
+  });
+
+  it('the grand finale is 12 different words, every 3rd with one frozen letter', () => {
+    for (let run = 0; run < 50; run++) {
+      const { words, frozenAt } = makeFinaleFight();
+      expect(words).toHaveLength(12);
+      expect(new Set(words).size).toBe(12);
+      words.forEach((w, i) => {
+        expect(FINALE_WORDS).toContain(w);
+        if ((i + 1) % 3 === 0) {
+          expect(frozenAt[i]).toBeGreaterThan(0);
+          expect(frozenAt[i]).toBeLessThanOrEqual(w.length - 1);
+        } else expect(frozenAt[i]).toBe(-1);
+      });
+    }
+  });
+
+  it('finale words are plain capital letters', () => {
+    for (const w of FINALE_WORDS) expect(/^[A-Z]+$/.test(w)).toBe(true);
   });
 });

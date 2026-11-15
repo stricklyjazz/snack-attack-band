@@ -40,6 +40,7 @@ const ROWS = [
 const KEY = 76;
 const STEP = 88;
 const PANEL = { x: 472, y: 472, w: 976, h: 512 };
+const SPACE_BAR = { x: 960, y: 880, w: 260, h: 50 }; // right above the two thumbs
 
 // Where each finger piece sits on its palm picture (from L_meta.json / R_meta.json)
 type Piece = { id: string; x: number; y: number; tipX: number };
@@ -83,6 +84,8 @@ export default class FingerGuide {
   private bubbleText!: Phaser.GameObjects.Text;
   private glow!: Phaser.GameObjects.Graphics;
   private current: string | null = null;
+  private spaceBar!: Phaser.GameObjects.Graphics;
+  private spaceLabel!: Phaser.GameObjects.Text;
   private activeFinger: FingerSprite | null = null;
   showing = false;
   private colorKey: (key: string) => string = (k) => k;
@@ -128,11 +131,22 @@ export default class FingerGuide {
       });
     }
 
+    // Space bar (moved on top of the hands below, so it can be seen)
+    this.spaceBar = scene.add.graphics({ x: SPACE_BAR.x, y: SPACE_BAR.y });
+    this.spaceLabel = scene.add
+      .text(SPACE_BAR.x, SPACE_BAR.y - 1, 'space', { fontFamily: FONT, fontSize: '28px', fontStyle: '700', color: '#ffffff' })
+      .setOrigin(0.5);
+    this.layer.add([this.spaceBar, this.spaceLabel]);
+    this.drawSpace(false);
+
     // Hands (the palms are cropped so they stop at the bottom of the panel)
     const hands = scene.add.container(0, 0);
     this.addHand(hands, 'L', LEFT, LEFT_HAND_AT);
     this.addHand(hands, 'R', RIGHT, RIGHT_HAND_AT);
     this.layer.add(hands);
+    // the palms cover the bottom of the panel: put the space bar on top of them, right under the thumbs
+    this.layer.bringToTop(this.spaceBar);
+    this.layer.bringToTop(this.spaceLabel);
 
     // Panel border on top of everything inside it
     const border = scene.add.graphics();
@@ -211,8 +225,45 @@ export default class FingerGuide {
     for (const [id, f] of Object.entries(this.fingers)) f.img.setTexture(this.colorKey(this.fingerKeys[id]));
   }
 
+  private drawSpace(lit: boolean) {
+    const g = this.spaceBar;
+    const hw = SPACE_BAR.w / 2;
+    const hh = SPACE_BAR.h / 2;
+    g.clear();
+    g.fillStyle(lit ? 0xffd633 : 0x3a2d6a, 1);
+    g.fillRoundedRect(-hw, -hh, SPACE_BAR.w, SPACE_BAR.h, 14);
+    g.lineStyle(4, lit ? 0xfff2a8 : 0x8f80c8, 1);
+    g.strokeRoundedRect(-hw, -hh, SPACE_BAR.w, SPACE_BAR.h, 14);
+    this.spaceLabel.setColor(lit ? '#3c145a' : '#ffffff');
+  }
+
+  /** The space bar: light it up and tell which finger (a thumb). No finger stretches. */
+  private showSpace() {
+    if (this.current) this.drawKey(this.current, false);
+    this.current = null;
+    this.drawSpace(true);
+    this.glow.setPosition(SPACE_BAR.x, SPACE_BAR.y);
+    this.bubbleText.setText('Use your thumb for the space bar!');
+    for (const f of Object.values(this.fingers)) {
+      this.scene.tweens.killTweensOf(f.img);
+      f.img.setAngle(0).setScale(HAND_SCALE);
+    }
+    this.activeFinger = null;
+    if (!this.showing) {
+      this.showing = true;
+      this.scene.tweens.killTweensOf(this.layer);
+      this.layer.setVisible(true);
+      this.scene.tweens.add({ targets: this.layer, alpha: 1, duration: 220 });
+    }
+  }
+
   /** Show the guide for one letter: light the key, stretch the finger, Chip explains. */
   show(letter: string) {
+    if (letter === ' ') {
+      this.showSpace();
+      return;
+    }
+    this.drawSpace(false);
     const k = letter.toUpperCase();
     const finger = FINGERS[k];
     const key = this.keys[k];

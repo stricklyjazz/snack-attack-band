@@ -85,7 +85,38 @@ export const BOSSES: Record<string, Boss> = {
     newMember: { id: 'gus', name: 'Gouda Gus', role: 'Saxophone', style: 'Jazz' },
     scene: 'CheeseBossScene',
   },
+  grand_concert_hall: {
+    id: 'brain_freeze',
+    name: 'Brain Freeze',
+    world: 'grand_concert_hall',
+    upToLesson: 15,
+    length: 12, // the GRAND FINALE is 12 WORDS (see makeFinaleFight)
+    frozenEvery: 3, // every 3rd word has one frozen letter (type it twice)
+    newMember: { id: 'brain_freeze', name: 'Brain Freeze', role: 'Drums', style: 'Ice Beat' },
+    scene: 'FinaleBossScene',
+  },
 };
+
+/** Words for the GRAND FINALE: fun words a 2nd grader can read, using every row of the keyboard. */
+export const FINALE_WORDS = [
+  'JAZZ', 'MUSIC', 'BAND', 'PIZZA', 'DRUM', 'SNACK', 'PARTY', 'DANCE', 'ROCK', 'SING', 'MELT', 'SNOW',
+  'HAPPY', 'TACO', 'CAKE', 'FUNKY', 'PIANO', 'BEAT', 'STAR', 'YUMMY', 'ZOOM', 'QUIZ', 'WAVE', 'COOL',
+  'JUMP', 'FOX', 'GROOVE', 'CHEESE', 'BANANA', 'FRIENDS',
+];
+
+export type FinaleFight = { words: string[]; frozenAt: number[] }; // frozenAt[i] = frozen letter index, or -1
+
+/** The final fight: 12 different words; every 3rd word has one frozen letter (never the first). */
+export function makeFinaleFight(random: () => number = Math.random): FinaleFight {
+  const boss = BOSSES.grand_concert_hall;
+  const pool = [...FINALE_WORDS];
+  const words: string[] = [];
+  while (words.length < boss.length && pool.length > 0) {
+    words.push(pool.splice(Math.floor(random() * pool.length), 1)[0]);
+  }
+  const frozenAt = words.map((w, i) => ((i + 1) % boss.frozenEvery === 0 ? 1 + Math.floor(random() * (w.length - 1)) : -1));
+  return { words, frozenAt };
+}
 
 /** The boss of a world (or undefined if that world has no boss yet). */
 export function bossOf(world: string): Boss | undefined {

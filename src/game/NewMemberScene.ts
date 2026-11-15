@@ -39,13 +39,25 @@ const DANCE = [
 ];
 const BEAT_MS = 450;
 
-type Data = { world?: string };
+type Data = { world?: string; arrival?: boolean };
+
+/*
+ * Friends who join when you ARRIVE in a world (not after its boss).
+ * Shelly is waiting at the Grand Concert Hall: right after Gouda Gus joins,
+ * "Next song" shows her NEW BAND MEMBER screen, then the hall's first song.
+ */
+const ARRIVALS: Record<string, Member> = {
+  grand_concert_hall: { id: 'shelly', name: 'Shelly', role: 'Maracas', style: 'Latin' },
+};
+/** Members whose art names a pose differently (Shelly sings instead of "perform"). */
+const POSE_FILE: Record<string, Record<string, string>> = { shelly: { perform: 'sing_open' } };
 
 export default class NewMemberScene extends Phaser.Scene {
   private world = 'disco_club';
   private member!: Member;
   private root!: Phaser.GameObjects.Container;
   private leaving = false;
+  private arrival = false;
 
   constructor() {
     super('NewMemberScene');
@@ -53,14 +65,18 @@ export default class NewMemberScene extends Phaser.Scene {
 
   init(data: Data) {
     this.world = data?.world && bossOf(data.world) ? data.world : 'disco_club';
-    this.member = bossOf(this.world)!.newMember;
+    this.arrival = !!data?.arrival && !!ARRIVALS[this.world];
+    this.member = this.arrival ? ARRIVALS[this.world] : bossOf(this.world)!.newMember;
     this.leaving = false;
   }
 
   preload() {
     this.load.image(`stage_${this.world}`, `backgrounds/${this.world}.png`);
     const id = this.member.id;
-    for (const pose of ['dab', 'perform', 'cheer']) this.load.image(`${id}_${pose}`, `characters/${id}/${id}_${pose}.png`);
+    for (const pose of ['dab', 'perform', 'cheer']) {
+      const file = POSE_FILE[id]?.[pose] ?? pose;
+      this.load.image(`${id}_${pose}`, `characters/${id}/${id}_${file}.png`);
+    }
   }
 
   create() {
@@ -268,7 +284,14 @@ export default class NewMemberScene extends Phaser.Scene {
 
   /** Next song: the first place in the next world (Pizza Rock after Disco Club). */
   private nextSong() {
-    const next = WORLD_ORDER[WORLD_ORDER.indexOf(this.world) + 1];
+    // after Gouda Gus: Shelly is waiting at the Grand Concert Hall
+    const nextWorld = WORLD_ORDER[WORLD_ORDER.indexOf(this.world) + 1];
+    if (!this.arrival && nextWorld && ARRIVALS[nextWorld]) {
+      this.goTo('NewMemberScene', { world: nextWorld, arrival: true });
+      return;
+    }
+    // an arrival stays in its own world; after a boss, go on to the next world
+    const next = this.arrival ? this.world : nextWorld;
     if (!next) {
       this.goTo('WorldPickerScene');
       return;

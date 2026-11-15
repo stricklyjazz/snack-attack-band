@@ -5,6 +5,7 @@ import {
   beatBoss,
   bossWaiting,
   emptySave,
+  isBossBeaten,
   isStepDone,
   isWorldDone,
   nextPlace,
@@ -13,6 +14,7 @@ import {
   unlockedWorlds,
   worldProgress,
   worldStars,
+  unlockAll,
   type SaveData,
 } from './save';
 
@@ -122,5 +124,13 @@ describe('save', () => {
     expect(nextPlace(fresh, 'disco_club')).toEqual({ step: 0, song: 0 });
     expect(fresh.soundOn).toBe(false);
     expect(fresh.settings.bigLetters).toBe(true);
+  });
+
+  it('unlock everything (testing) finishes every world and beats every boss', () => {
+    const s = unlockAll(emptySave());
+    for (const w of ['disco_club', 'pizza_rock', 'ice_cream_disco', 'fruit_reggae', 'cheese_jazz', 'grand_concert_hall']) {
+      expect(isWorldDone(s, w)).toBe(true);
+      expect(isBossBeaten(s, w)).toBe(true);
+    }
   });
 });

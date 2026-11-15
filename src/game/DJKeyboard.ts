@@ -48,6 +48,8 @@ type KeyParts = {
   frame: Phaser.GameObjects.Graphics;
   label: Phaser.GameObjects.Text;
   lesson: boolean;
+  w?: number; // wide keys (the space bar); normal keys are KEY x KEY
+  h?: number;
 };
 
 export default class DJKeyboard {
@@ -75,14 +77,8 @@ export default class DJKeyboard {
       row.keys.split('').forEach((k, i) => this.makeKey(root, k, row.x + i * STEP, row.y));
     }
 
-    // Space bar
-    const space = scene.add.graphics();
-    space.fillStyle(KEY_FILL, 1);
-    space.fillRoundedRect(SPACE.x - SPACE.w / 2, SPACE.y - SPACE.h / 2, SPACE.w, SPACE.h, 12);
-    space.lineStyle(3, KEY_BORDER, 1);
-    space.strokeRoundedRect(SPACE.x - SPACE.w / 2, SPACE.y - SPACE.h / 2, SPACE.w, SPACE.h, 12);
-    root.add(space);
-    this.parts.push(space);
+    // Space bar: a wide key named ' ' (it glows like any other key when it's the target)
+    this.makeKey(root, ' ', SPACE.x, SPACE.y, SPACE.w, SPACE.h);
 
     // Soft pulsing yellow glow behind the target key
     this.ring = scene.add.graphics();
@@ -95,58 +91,61 @@ export default class DJKeyboard {
     root.addAt(this.ring, root.getIndex(panel) + 1);
   }
 
-  private makeKey(root: Phaser.GameObjects.Container, k: string, x: number, y: number) {
+  private makeKey(root: Phaser.GameObjects.Container, k: string, x: number, y: number, w = KEY, h = KEY) {
     const s = this.scene;
     const box = s.add.container(x, y);
     const frame = s.add.graphics(); // yellow frame for lesson keys (hidden until needed)
     const face = s.add.graphics();
     const label = s.add
-      .text(0, -1, k, { fontFamily: FONT, fontSize: '38px', fontStyle: '700', color: KEY_TEXT })
+      .text(0, -1, k === ' ' ? 'space' : k, { fontFamily: FONT, fontSize: k === ' ' ? '26px' : '38px', fontStyle: '700', color: KEY_TEXT })
       .setOrigin(0.5);
     box.add([frame, face, label]);
     root.add(box);
     this.parts.push(box);
-    this.keys[k] = { box, face, frame, label, lesson: false };
+    this.keys[k] = { box, face, frame, label, lesson: false, w, h };
     this.drawKey(k, false);
   }
 
   private drawKey(k: string, pressed: boolean) {
     const p = this.keys[k];
-    const h = KEY / 2;
+    const W = p.w ?? KEY;
+    const H = p.h ?? KEY;
+    const h = H / 2;
+    const hw = W / 2;
     p.face.clear();
     p.frame.clear();
     if (p.lesson) {
       // Yellow glow frame around the key, then a yellow key with a white edge
       p.frame.fillStyle(YELLOW, 0.35);
-      p.frame.fillRoundedRect(-h - 14, -h - 14, KEY + 28, KEY + 28, 22);
+      p.frame.fillRoundedRect(-hw - 14, -h - 14, W + 28, H + 28, 22);
       p.frame.fillStyle(0xffdc3c, 1);
-      p.frame.fillRoundedRect(-h - 8, -h - 8, KEY + 16, KEY + 16, 18);
+      p.frame.fillRoundedRect(-hw - 8, -h - 8, W + 16, H + 16, 18);
       p.face.fillStyle(pressed ? 0xfff3a6 : YELLOW, 1);
-      p.face.fillRoundedRect(-h, -h, KEY, KEY, 12);
+      p.face.fillRoundedRect(-hw, -h, W, H, 12);
       p.face.lineStyle(4, 0xffffff, 1);
-      p.face.strokeRoundedRect(-h + 4, -h + 4, KEY - 8, KEY - 8, 10);
+      p.face.strokeRoundedRect(-hw + 4, -h + 4, W - 8, H - 8, 10);
       p.label.setColor(NAVY_TEXT).setVisible(true);
     } else if (this.frozen) {
       // An ice block with no letter: light blue, a white shine on top, a small glint
       p.face.fillStyle(pressed ? ICE_PRESSED : ICE_FILL, 1);
-      p.face.fillRoundedRect(-h, -h, KEY, KEY, 12);
+      p.face.fillRoundedRect(-hw, -h, W, H, 12);
       p.face.lineStyle(3, ICE_BORDER, 1);
-      p.face.strokeRoundedRect(-h, -h, KEY, KEY, 12);
+      p.face.strokeRoundedRect(-hw, -h, W, H, 12);
       p.face.lineStyle(3, 0xffffff, 0.95);
       p.face.beginPath();
-      p.face.moveTo(-h + 10, -h + 14);
-      p.face.lineTo(-h + 22, -h + 7);
-      p.face.lineTo(h - 12, -h + 7);
+      p.face.moveTo(-hw + 10, -h + 14);
+      p.face.lineTo(-hw + 22, -h + 7);
+      p.face.lineTo(hw - 12, -h + 7);
       p.face.strokePath();
       p.face.lineStyle(2, ICE_SHINE, 0.9);
-      p.face.lineBetween(-h + 12, h - 14, -h + 28, h - 22);
+      p.face.lineBetween(-hw + 12, h - 14, -hw + 28, h - 22);
       p.label.setVisible(false);
     } else {
       p.label.setVisible(true);
       p.face.fillStyle(pressed ? KEY_PRESSED : KEY_FILL, 1);
-      p.face.fillRoundedRect(-h, -h, KEY, KEY, 12);
+      p.face.fillRoundedRect(-hw, -h, W, H, 12);
       p.face.lineStyle(3, KEY_BORDER, 1);
-      p.face.strokeRoundedRect(-h, -h, KEY, KEY, 12);
+      p.face.strokeRoundedRect(-hw, -h, W, H, 12);
       p.label.setColor(pressed ? '#ffffff' : KEY_TEXT);
     }
   }
@@ -187,10 +186,14 @@ export default class DJKeyboard {
     }
     p.lesson = true;
     this.drawKey(key, false);
-    this.ring.setPosition(p.box.x, p.box.y).setScale(1).setAlpha(1).setVisible(true);
+    // the glow is drawn for a square key: stretch it for the space bar
+    const sx = (p.w ?? KEY) / KEY;
+    const sy = (p.h ?? KEY) / KEY;
+    this.ring.setPosition(p.box.x, p.box.y).setScale(sx, sy).setAlpha(1).setVisible(true);
     this.ringTween = this.scene.tweens.add({
       targets: this.ring,
-      scale: 1.15,
+      scaleX: sx * (sx > 1 ? 1.04 : 1.15),
+      scaleY: sy * 1.15,
       alpha: 0.5,
       duration: 450,
       yoyo: true,

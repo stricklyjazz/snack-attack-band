@@ -28,6 +28,8 @@ const ZONE: Record<Zone, { border: number; fill: number; top: number; mid: numbe
   middle: { border: 0xf2d65a, fill: 0x6f663e, top: 0xffff91, mid: 0xffe15a },
   pointer: { border: 0x78dc8c, fill: 0x446048, top: 0xafffc3, mid: 0x78dc8c },
 };
+// the space bar is for the thumbs: its own purple color
+const THUMB = { border: 0xb69cff, fill: 0x3a2d6a, top: 0xdccfff, mid: 0x9b7bff };
 
 // Keyboard layout: rows of keys and where each row starts (key centers)
 const ROWS = [
@@ -141,14 +143,16 @@ export default class NewKeysScene extends Phaser.Scene {
 
   // ---------- Big glowing keycaps + finger labels ----------
   private addBigKeys(root: Phaser.GameObjects.Container) {
-    const keys = this.lesson.keys;
-    const xs = keys.length === 1 ? [960] : [790, 1130];
+    // the space bar lesson shows a third, wide keycap for SPACE
+    const keys = this.lesson.space ? [...this.lesson.keys, ' '] : this.lesson.keys;
+    const xs = keys.length === 1 ? [960] : keys.length === 2 ? [790, 1130] : [620, 870, 1230];
 
     keys.forEach((key, i) => {
-      const zone = ZONE[FINGERS[key].zone];
+      const zone = key === ' ' ? THUMB : ZONE[FINGERS[key].zone];
       const x = xs[i];
       const y = 298;
       const s = 170; // keycap size
+      const sw = key === ' ' ? 330 : s; // keycap width
 
       const cap = this.add.container(x, y);
 
@@ -163,18 +167,18 @@ export default class NewKeysScene extends Phaser.Scene {
       // Keycap: dark base, colored body, light top shine
       const body = this.add.graphics();
       body.fillStyle(0x030635, 1);
-      body.fillRoundedRect(-s / 2 - 6, -s / 2 - 6, s + 12, s + 22, 34);
+      body.fillRoundedRect(-sw / 2 - 6, -s / 2 - 6, sw + 12, s + 22, 34);
       body.fillStyle(Phaser.Display.Color.ValueToColor(zone.mid).darken(25).color, 1);
-      body.fillRoundedRect(-s / 2, -s / 2 + 10, s, s, 28);
+      body.fillRoundedRect(-sw / 2, -s / 2 + 10, sw, s, 28);
       body.fillStyle(zone.mid, 1);
-      body.fillRoundedRect(-s / 2, -s / 2, s, s - 6, 28);
+      body.fillRoundedRect(-sw / 2, -s / 2, sw, s - 6, 28);
       body.fillStyle(zone.top, 1);
-      body.fillRoundedRect(-s / 2 + 10, -s / 2 + 8, s - 20, 34, 16);
+      body.fillRoundedRect(-sw / 2 + 10, -s / 2 + 8, sw - 20, 34, 16);
 
       const letter = this.add
-        .text(0, 4, key, {
+        .text(0, 4, key === ' ' ? 'SPACE' : key, {
           fontFamily: FONT,
-          fontSize: '120px',
+          fontSize: key === ' ' ? '64px' : '120px',
           fontStyle: '700',
           color: '#ffffff',
           stroke: '#030635',
@@ -225,10 +229,29 @@ export default class NewKeysScene extends Phaser.Scene {
   private addKeyboard(root: Phaser.GameObjects.Container) {
     const panel = this.add.graphics();
     panel.fillStyle(0x150b33, 0.95);
-    panel.fillRoundedRect(472, 472, 976, 316, 40);
+    panel.fillRoundedRect(472, 472, 976, 356, 40);
     panel.lineStyle(3, 0xeeedf0, 1);
-    panel.strokeRoundedRect(472, 472, 976, 316, 40);
+    panel.strokeRoundedRect(472, 472, 976, 356, 40);
     root.add(panel);
+
+    // the space bar (lit yellow in the space bar lesson)
+    const sp = this.add.container(960, 790);
+    const sg = this.add.graphics();
+    const lit = !!this.lesson.space;
+    if (lit) {
+      for (let r = 26; r > 0; r -= 6) {
+        sg.fillStyle(YELLOW, 0.08);
+        sg.fillRoundedRect(-210 - r, -24 - r, 420 + r * 2, 48 + r * 2, 22);
+      }
+    }
+    sg.fillStyle(lit ? YELLOW : THUMB.fill, 1);
+    sg.fillRoundedRect(-210, -24, 420, 48, 14);
+    sg.lineStyle(3, lit ? 0xfff2a8 : THUMB.border, 1);
+    sg.strokeRoundedRect(-210, -24, 420, 48, 14);
+    const st = this.add.text(0, -1, 'space', { fontFamily: FONT, fontSize: '26px', fontStyle: '700', color: lit ? NAVY_TEXT : '#ffffff' }).setOrigin(0.5);
+    sp.add([sg, st]);
+    root.add(sp);
+    if (lit) this.tweens.add({ targets: sp, scale: 1.05, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
 
     for (const row of ROWS) {
       row.keys.forEach((key, i) => {
@@ -354,7 +377,8 @@ export default class NewKeysScene extends Phaser.Scene {
     root.add(button);
 
     this.input.keyboard?.on('keydown-ENTER', () => this.start(button));
-    this.input.keyboard?.on('keydown-SPACE', () => this.start(button));
+    // (in the space bar lesson, SPACE is for trying the new key, so only Enter starts)
+    if (!this.lesson.space) this.input.keyboard?.on('keydown-SPACE', () => this.start(button));
   }
 
   // Pressing a new key on the real keyboard makes its big keycap bounce

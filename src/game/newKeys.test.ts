@@ -9,6 +9,11 @@ import {
   makeStepSong,
   stepKeys,
   stepLearned,
+  spaceLearned,
+  SPACE,
+  SPACE_LESSON,
+  PHRASES,
+  SENTENCES,
   wordsFrom,
 } from './newKeys';
 
@@ -69,9 +74,14 @@ describe('course', () => {
         for (let n = 0; n < 30; n++) {
           const plan = makeStepSong(i, song);
           expect(plan.letters.length).toBeGreaterThanOrEqual(10);
-          expect(plan.letters.every((k) => learned.includes(k))).toBe(true);
+          const ok = spaceLearned(step) ? [...learned, SPACE] : learned;
+          expect(plan.letters.every((k) => ok.includes(k))).toBe(true);
+          // never a space at the start or end of a phrase, or two in a row
+          plan.words.forEach((w) => expect(w.trim() === w && !w.includes('  ')).toBe(true));
           expect(plan.wordOf).toHaveLength(plan.letters.length);
-          if (plan.kind !== 'words') expect(tripled(plan.letters)).toBe(false);
+          if (plan.kind === 'warmup' || plan.kind === 'mix' || plan.kind === 'challenge') {
+            expect(tripled(plan.letters.filter((k) => k !== SPACE))).toBe(false);
+          }
         }
       }
     });
@@ -83,7 +93,7 @@ describe('course', () => {
       for (let n = 0; n < 30; n++) {
         const plan = makeStepSong(i, 0);
         expect(plan.kind).toBe('warmup');
-        expect(plan.letters.every((k) => stepKeys(step).includes(k))).toBe(true);
+        expect(plan.letters.every((k) => k === SPACE || stepKeys(step).includes(k))).toBe(true); // the space bar lesson adds spaces
       }
     });
   });
@@ -97,5 +107,50 @@ describe('course', () => {
       const focus = stepKeys(step);
       expect(plan.letters.some((k) => focus.includes(k))).toBe(true);
     });
+  });
+});
+
+describe('space bar, phrases and sentences', () => {
+  const stepOfLesson = (n: number) => COURSE.findIndex((s) => s.kind === 'lesson' && s.lesson === n);
+
+  it('no spaces before the space bar lesson', () => {
+    COURSE.forEach((step, i) => {
+      if (spaceLearned(step)) return;
+      for (let song = 0; song < 3; song++) expect(makeStepSong(i, song).letters.includes(SPACE)).toBe(false);
+    });
+  });
+
+  it('the space bar lesson warm-up has little groups with spaces between', () => {
+    for (let n = 0; n < 20; n++) {
+      const plan = makeStepSong(stepOfLesson(SPACE_LESSON), 0);
+      expect(plan.letters.includes(SPACE)).toBe(true);
+      expect(plan.letters[0] === SPACE).toBe(false);
+      expect(plan.letters[plan.letters.length - 1] === SPACE).toBe(false);
+      expect(plan.letters.join('').includes('  ')).toBe(false);
+    }
+  });
+
+  it('after the space bar, song 2 and 3 are phrases with spaces', () => {
+    for (const lesson of [6, 9, 12, 15]) {
+      for (const song of [1, 2]) {
+        const plan = makeStepSong(stepOfLesson(lesson), song);
+        expect(plan.kind).toBe('phrases');
+        expect(plan.letters.includes(SPACE)).toBe(true);
+      }
+    }
+  });
+
+  it('the Sentence stage in the Grand Concert Hall is real sentences', () => {
+    const i = COURSE.findIndex((s) => s.kind === 'review' && !!s.sentences);
+    expect(COURSE[i].world).toBe('grand_concert_hall');
+    for (let song = 0; song < 3; song++) {
+      const plan = makeStepSong(i, song);
+      expect(plan.kind).toBe('sentences');
+      plan.words.forEach((w) => expect(SENTENCES).toContain(w));
+    }
+  });
+
+  it('phrases and sentences are plain lowercase letters and single spaces', () => {
+    for (const p of [...PHRASES, ...SENTENCES]) expect(/^[a-z]+( [a-z]+)+$/.test(p) || /^[a-z]+$/.test(p)).toBe(true);
   });
 });

@@ -6,6 +6,8 @@ import {
   COURSE,
   SONGS_PER_STEP,
   SONG_NAMES,
+  SPACE,
+  showsWords,
   lessonByNumber,
   makeStepSong,
   stepKeys,
@@ -238,6 +240,7 @@ export default class LessonScene extends Phaser.Scene {
 
   private onKey(e: KeyboardEvent) {
     if (e.key.length !== 1 || e.repeat) return; // ignore Shift, arrows, held keys...
+    if (e.key === SPACE) e.preventDefault(); // the space bar must not scroll the page
     const typed = e.key.toUpperCase();
     this.keyboard.press(typed);
     if (this.finished || this.leaving || this.changing) return;
@@ -279,7 +282,11 @@ export default class LessonScene extends Phaser.Scene {
 
   private showLetter() {
     const letter = this.plan.letters[this.position];
-    this.targetLetter.setText(letter).setScale(0.4).setAlpha(1);
+    // the space bar shows the word "space" (smaller) in the star
+    const base = this.bigLetters ? 190 : 150;
+    if (letter === SPACE) this.targetLetter.setText('space').setFontSize(Math.round(base * 0.42));
+    else this.targetLetter.setText(letter).setFontSize(base);
+    this.targetLetter.setScale(0.4).setAlpha(1);
     this.tweens.add({ targets: this.targetLetter, scale: 1, duration: 220, ease: 'Back.easeOut' });
     this.keyboard.setTarget(letter);
     this.updateWord();
@@ -438,7 +445,7 @@ export default class LessonScene extends Phaser.Scene {
 
   /** Under the star: the current word, with the letters already typed in yellow. */
   private updateWord() {
-    if (this.plan.kind !== 'words' || !this.wordDone || !this.wordRest) return;
+    if (!showsWords(this.plan.kind) || !this.wordDone || !this.wordRest) return;
     const i = Math.min(this.position, this.plan.letters.length - 1);
     const w = this.plan.wordOf[i];
     const word = this.plan.words[w] ?? '';
@@ -446,11 +453,15 @@ export default class LessonScene extends Phaser.Scene {
     const typed = this.position >= this.plan.letters.length ? word.length : this.position - startOfWord;
     const done = word.slice(0, typed).toUpperCase();
     const rest = word.slice(typed).toUpperCase();
-    this.wordDone.setText(done);
-    this.wordRest.setText(rest);
-    const total = this.wordDone.width + this.wordRest.width;
+    this.wordDone.setText(done).setScale(1);
+    this.wordRest.setText(rest).setScale(1);
+    // long sentences shrink so they fit above the keyboard
+    const fit = Math.min(1, 900 / Math.max(1, this.wordDone.width + this.wordRest.width));
+    this.wordDone.setScale(fit);
+    this.wordRest.setScale(fit);
+    const total = (this.wordDone.width + this.wordRest.width) * fit;
     this.wordDone.setX(1300 - total / 2);
-    this.wordRest.setX(1300 - total / 2 + this.wordDone.width);
+    this.wordRest.setX(1300 - total / 2 + this.wordDone.width * fit);
   }
 
   // ===================== Review intro =====================
@@ -805,7 +816,7 @@ export default class LessonScene extends Phaser.Scene {
     root.add(this.prompt);
 
     // Word songs: the whole word under the prompt (typed part turns yellow)
-    if (this.plan.kind === 'words') {
+    if (showsWords(this.plan.kind)) {
       const style = {
         fontFamily: FONT,
         fontSize: this.bigLetters ? '88px' : '64px',

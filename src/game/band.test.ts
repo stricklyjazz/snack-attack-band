@@ -20,6 +20,7 @@ describe('band', () => {
 
   it('every boss brings in a band member with the same name', () => {
     for (const world of Object.keys(BOSSES)) {
+      if (BOSSES[world].newMember.id === 'brain_freeze') continue; // he joins in the ending (built next)
       expect(joinerOf(world)?.name).toBe(BOSSES[world].newMember.name);
     }
   });
@@ -33,7 +34,7 @@ describe('band', () => {
   });
 
   it('every band member gets a spot, the same size as Chip, left of the keyboard', () => {
-    for (let n = 0; n <= 5; n++) {
+    for (let n = 0; n <= 7; n++) {
       const { chip, friends } = bandLayout(n);
       expect(friends).toHaveLength(n);
       for (const f of friends) {
@@ -41,5 +42,13 @@ describe('band', () => {
         expect(f.x).toBeLessThanOrEqual(950);
       }
     }
+  });
+
+  it('Shelly joins as soon as Cheese Jazz is beaten, before the final fight', () => {
+    let s = emptySave();
+    for (const w of ['disco_club', 'pizza_rock', 'ice_cream_disco', 'fruit_reggae']) s = beatBoss(s, w);
+    expect(stageBand(s).map((m) => m.id).includes('shelly')).toBe(false);
+    s = beatBoss(s, 'cheese_jazz');
+    expect(stageBand(s).map((m) => m.id)).toEqual(['dottie', 'slice', 'rocky', 'nana', 'gus', 'shelly']);
   });
 });

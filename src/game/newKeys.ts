@@ -48,7 +48,13 @@ export type Lesson = {
   keys: string[]; // 1 or 2 new letters
   rowName: string; // shown in the small lesson tag
   chipSays: string; // Chip's speech bubble (\n starts a new line)
+  space?: boolean; // this lesson also teaches the space bar (thumbs)
 };
+
+/** The lesson that teaches the space bar. From here on, songs can have phrases with spaces. */
+export const SPACE_LESSON = 6;
+/** The space bar, as it appears in a song's letters. */
+export const SPACE = ' ';
 
 export const LESSONS: Lesson[] = [
   { number: 1, world: 'disco_club', keys: ['F', 'J'], rowName: 'Home keys', chipSays: 'Meet your new\nkeys: F and J!' },
@@ -56,7 +62,7 @@ export const LESSONS: Lesson[] = [
   { number: 3, world: 'disco_club', keys: ['S', 'L'], rowName: 'Home keys', chipSays: 'Meet your new\nkeys: S and L!' },
   { number: 4, world: 'disco_club', keys: ['A'], rowName: 'Home keys', chipSays: 'Meet your new\nkey: A!' },
   { number: 5, world: 'disco_club', keys: ['G', 'H'], rowName: 'Home keys', chipSays: 'Stretch over\nfor G and H!' },
-  { number: 6, world: 'pizza_rock', keys: ['E', 'I'], rowName: 'Top row', chipSays: 'Reach up for\nE and I!' },
+  { number: 6, world: 'pizza_rock', keys: ['E', 'I'], rowName: 'Top row + space bar', chipSays: 'E and I, and the\nSPACE BAR!', space: true },
   { number: 7, world: 'pizza_rock', keys: ['R', 'U'], rowName: 'Top row', chipSays: 'Reach up for\nR and U!' },
   { number: 8, world: 'pizza_rock', keys: ['T', 'Y'], rowName: 'Top row', chipSays: 'Reach up for\nT and Y!' },
   { number: 9, world: 'ice_cream_disco', keys: ['W', 'O'], rowName: 'Top row', chipSays: 'Reach up for\nW and O!' },
@@ -70,6 +76,7 @@ export const LESSONS: Lesson[] = [
 
 // "left pointer finger", "right middle finger", ...
 export function fingerName(key: string): string {
+  if (key === SPACE) return 'thumb';
   const f = FINGERS[key];
   return f ? `${f.hand} ${f.zone} finger` : '';
 }
@@ -133,7 +140,7 @@ export function makeSong(lessonNumber: number, length = 10, random: () => number
  */
 export type Step =
   | { kind: 'lesson'; world: string; lesson: number }
-  | { kind: 'review'; world: string; title: string; upToLesson: number };
+  | { kind: 'review'; world: string; title: string; upToLesson: number; sentences?: boolean };
 
 export const COURSE: Step[] = [
   // Disco Club
@@ -163,8 +170,9 @@ export const COURSE: Step[] = [
   { kind: 'lesson', world: 'cheese_jazz', lesson: 14 },
   { kind: 'lesson', world: 'cheese_jazz', lesson: 15 },
   { kind: 'review', world: 'cheese_jazz', title: 'Bottom row review', upToLesson: 15 },
-  // Grand Concert Hall: no new letters, just the big review
+  // Grand Concert Hall: no new letters, just the big review, then real sentences
   { kind: 'review', world: 'grand_concert_hall', title: 'Grand review', upToLesson: 15 },
+  { kind: 'review', world: 'grand_concert_hall', title: 'Sentence stage', upToLesson: 15, sentences: true },
 ];
 
 export const SONGS_PER_STEP = 3;
@@ -182,6 +190,11 @@ export function stepKeys(step: Step): string[] {
 /** Every letter learned once this step starts. */
 export function stepLearned(step: Step): string[] {
   return keysLearnedBy(step.kind === 'lesson' ? step.lesson : step.upToLesson);
+}
+
+/** Does this step use the space bar? (the space lesson and everything after it) */
+export function spaceLearned(step: Step): boolean {
+  return (step.kind === 'lesson' ? step.lesson : step.upToLesson) >= SPACE_LESSON;
 }
 
 export function lessonByNumber(n: number): Lesson {
@@ -215,15 +228,43 @@ export function wordsFrom(letters: string[]): string[] {
   return [...new Set(WORDS)].filter((w) => w.length <= 6 && [...w].every((c) => ok.has(c)));
 }
 
+// Short kid-friendly phrases (2 or 3 words) and sentences. Used once the
+// space bar is learned, and only when every letter in them is learned.
+export const PHRASES = [
+  'a sad lad', 'a big dad', 'ask dad', 'all fall', 'a glad dad', 'a flash', 'add salad',
+  'she is glad', 'a fish dish', 'he hid', 'a kid is sad', 'fill a dish', 'a lake fish', 'see a fish',
+  'red hat', 'hug a kid', 'ride a jug', 'a hairy rug', 'sure dad',
+  'hot tea', 'a tall tree', 'fit kitty', 'yes sir', 'try it', 'the yeti', 'a kite', 'they hide',
+  'hot dog', 'old frog', 'good food', 'two owls', 'a wet dog', 'look out', 'how slow', 'go west',
+  'top dog', 'happy puppy', 'pop it', 'a pig pie', 'ship shop', 'quiet pup', 'apple pie', 'soup pot',
+  'my mom', 'love it', 'move it', 'mud pie', 'jump up', 'five vans', 'milk moo',
+  'cool cat', 'ice cold', 'cut cake', 'music car', 'a cup of cocoa',
+  'six fox', 'zoo zip', 'fizz pop', 'jazz cat', 'lazy ox', 'mix it',
+  'big bus', 'fun run', 'hot sun', 'band camp', 'snow fun', 'bubble bath', 'ten buns', 'banana bread',
+];
+export const SENTENCES = [
+  'the dog can jump', 'the cat is cool', 'we like pizza', 'my band is fun', 'the sun is hot',
+  'a frog can hop', 'the fox is lazy', 'we play music', 'the pup is happy', 'i love my mom',
+  'the bus is big', 'snow is cold', 'the fish can swim', 'a pig ate pie', 'we can sing',
+  'the owl is wise', 'chip can rap', 'jazz is fun', 'the cake is good', 'my dog likes milk',
+  'the band can play', 'we jump and run', 'the kid has a kite', 'the zoo is fun', 'the hat is red',
+];
+
+/** Phrases (or sentences) that use only these letters (plus spaces). */
+export function phrasesFrom(list: string[], letters: string[]): string[] {
+  const ok = new Set([...letters.map((l) => l.toLowerCase()), SPACE]);
+  return list.filter((p) => [...p].every((c) => ok.has(c)));
+}
+
 // ======================= Songs for a step =======================
 
-export type SongKind = 'warmup' | 'mix' | 'challenge' | 'words';
+export type SongKind = 'warmup' | 'mix' | 'challenge' | 'words' | 'phrases' | 'sentences';
 
 export type SongPlan = {
   kind: SongKind;
   letters: string[]; // what to type, in order (UPPERCASE)
-  words: string[]; // for word songs: the words, in order (else empty)
-  wordOf: number[]; // for each letter: which word it belongs to (-1 if none)
+  words: string[]; // for word songs: the words (or phrases / sentences), in order (else empty)
+  wordOf: number[]; // for each letter: which word it belongs to (-1 if none). A space belongs to its phrase.
 };
 
 export const SONG_NAMES: Record<SongKind, string> = {
@@ -231,7 +272,14 @@ export const SONG_NAMES: Record<SongKind, string> = {
   mix: 'Mix',
   challenge: 'Challenge',
   words: 'Words',
+  phrases: 'Phrases',
+  sentences: 'Sentences',
 };
+
+/** Song kinds that show the word (or phrase) under the star. */
+export function showsWords(kind: SongKind): boolean {
+  return kind === 'words' || kind === 'phrases' || kind === 'sentences';
+}
 
 const MIN_WORDS_NEEDED = 6;
 
@@ -249,6 +297,12 @@ export function makeStepSong(stepIndex: number, song: number, random: () => numb
     words: [],
     wordOf: letters.map(() => -1),
   });
+
+  // Once the space bar is learned, songs move on to phrases and then sentences
+  if (spaceLearned(step)) {
+    const spaced = makeSpacedSong(step, song, learned, random);
+    if (spaced) return spaced;
+  }
 
   if (step.kind === 'lesson') {
     const lesson = lessonByNumber(step.lesson);
@@ -271,6 +325,87 @@ export function makeStepSong(stepIndex: number, song: number, random: () => numb
   const words = wordsFrom(learned);
   if (words.length >= MIN_WORDS_NEEDED) return makeWordSong(words, stepKeys(step), random);
   return plain('challenge', makeLetters(stepKeys(step), learned.filter((k) => !stepKeys(step).includes(k)), 12, random, 0.5));
+}
+
+/*
+ * Songs after the space bar is learned:
+ *   Lesson:          0 = warm-up (new letters; the space lesson adds spaces), 1 = 2-word phrases, 2 = longer phrases
+ *   Review:          0 = mix, 1 = phrases, 2 = longer phrases
+ *   Sentence stage:  0, 1, 2 = sentences
+ * Returns null when the normal song should be used (the warm-ups and mixes).
+ */
+function makeSpacedSong(step: Step, song: number, learned: string[], random: () => number): SongPlan | null {
+  const focus = stepKeys(step);
+  if (step.kind === 'review' && step.sentences) {
+    return makeChunkSong('sentences', phrasesFrom(SENTENCES, learned), focus, 22, random);
+  }
+  if (step.kind === 'lesson' && song === 0) {
+    const lesson = lessonByNumber(step.lesson);
+    if (!lesson.space) return null;
+    // the space lesson's warm-up: little groups of the new letters with spaces between ("ei iie ei")
+    const run = makeLetters(lesson.keys, [], 10, random);
+    const letters: string[] = [];
+    let group = 0;
+    run.forEach((k, i) => {
+      // a space after every 2 or 3 letters (never at the end)
+      if (i > 0 && group >= 2 && (group === 3 || random() < 0.5)) {
+        letters.push(SPACE);
+        group = 0;
+      }
+      letters.push(k);
+      group++;
+    });
+    return { kind: 'warmup', letters, words: [], wordOf: letters.map(() => -1) };
+  }
+  if (song === 0) return null; // review mix stays single letters
+  const phrases = phrasesFrom(PHRASES, learned);
+  const pool = phrases.length >= 4 ? phrases : makePairs(wordsFrom(learned), random);
+  if (pool.length === 0) return null;
+  return makeChunkSong('phrases', pool, focus, song === 1 ? 14 : 20, random);
+}
+
+/** When there aren't enough real phrases yet: pairs of learned words ("fish dish"). */
+function makePairs(words: string[], random: () => number): string[] {
+  const short = words.filter((w) => w.length <= 4);
+  if (short.length < 2) return [];
+  const pick = () => short[Math.floor(random() * short.length)];
+  const out: string[] = [];
+  for (let i = 0; i < 12; i++) {
+    const a = pick();
+    let b = pick();
+    if (b === a) b = pick();
+    out.push(`${a} ${b}`);
+  }
+  return out;
+}
+
+/*
+ * Pick phrases (or sentences) until there are at least `minLetters` keys to type.
+ * Prefer ones that use the step's focus letters. Spaces are typed too.
+ */
+function makeChunkSong(kind: SongKind, pool: string[], focus: string[], minLetters: number, random: () => number): SongPlan {
+  const f = new Set(focus.map((k) => k.toLowerCase()));
+  const focused = pool.filter((p) => [...p].some((c) => f.has(c)));
+  const pick = (list: string[]) => list[Math.floor(random() * list.length)];
+  const chosen: string[] = [];
+  let count = 0;
+  let guard = 0;
+  while (count < minLetters && guard++ < 200) {
+    const useFocus = focused.length > 0 && (chosen.length === 0 || random() < 0.6);
+    const p = pick(useFocus ? focused : pool);
+    if (chosen.includes(p) && guard < 150) continue;
+    chosen.push(p);
+    count += p.length;
+  }
+  const letters: string[] = [];
+  const wordOf: number[] = [];
+  chosen.forEach((p, i) => {
+    for (const c of p) {
+      letters.push(c === SPACE ? SPACE : c.toUpperCase());
+      wordOf.push(i);
+    }
+  });
+  return { kind, letters, words: chosen, wordOf };
 }
 
 /*

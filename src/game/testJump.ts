@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { unlockAll, updateSave } from './save';
 
 /*
  * Snack Attack Band - TEST JUMP menu (for grown-ups testing the game).
@@ -10,12 +11,13 @@ import Phaser from 'phaser';
  *
  * None of these jumps change the save by themselves (playing a song or
  * beating the boss after the jump saves as usual; naming a Snackimal in the
- * pop-up saves its name).
+ * pop-up saves its name), EXCEPT U, which unlocks everything and saves it
+ * (Settings > Hold to start over resets it).
  */
 
 const FONT = 'Poppins, "Arial Rounded MT Bold", Arial, sans-serif';
 
-type Jump = { key: string; label: string; scene: string; data?: object };
+type Jump = { key: string; label: string; scene: string; data?: object; unlock?: boolean };
 
 // Step numbers come from COURSE in newKeys.ts:
 // 0 Lesson 1 (F J), 1 Lesson 2, 2 Lesson 3, 3 Review, 4 Lesson 4 (A), 5 Lesson 5, 6 Home row review, 7 Pizza Rock Lesson 6
@@ -43,6 +45,9 @@ const JUMPS: Jump[] = [
   { key: 'G', label: 'Fruit Reggae: YOU BEAT BRAIN FREEZE + outfits + Nana Jam', scene: 'BossDefeatedScene', data: { world: 'fruit_reggae' } },
   { key: 'J', label: 'Cheese Jazz BOSS: cheese fondue', scene: 'CheeseBossScene', data: { world: 'cheese_jazz' } },
   { key: 'L', label: 'Cheese Jazz: YOU BEAT BRAIN FREEZE + trumpet + Gouda Gus', scene: 'BossDefeatedScene', data: { world: 'cheese_jazz' } },
+  { key: 'A', label: 'Grand Concert Hall: Shelly joins (NEW BAND MEMBER)', scene: 'NewMemberScene', data: { world: 'grand_concert_hall', arrival: true } },
+  { key: 'Z', label: 'GRAND FINALE: the whole band vs Brain Freeze (words!)', scene: 'FinaleBossScene', data: { world: 'grand_concert_hall' } },
+  { key: 'U', label: 'UNLOCK EVERYTHING (saves it! whole band, prizes, worlds)', scene: 'TitleScene', unlock: true },
 ];
 
 /** Add the test menu to a scene (call it only when import.meta.env.DEV). */
@@ -51,6 +56,8 @@ export function addTestJumpMenu(scene: Phaser.Scene) {
   const go = (j: Jump) => {
     if (busy) return;
     busy = true;
+    // U: mark every song done and every boss beaten (for testing; Settings > Hold to start over undoes it)
+    if (j.unlock) updateSave(scene, unlockAll);
     scene.scene.start(j.scene, j.data);
   };
 
@@ -59,7 +66,7 @@ export function addTestJumpMenu(scene: Phaser.Scene) {
   const H = scene.scale.height;
   const fit = Math.min(W / 1920, H / 1080);
   const panelW = 760;
-  const lineH = 36;
+  const lineH = 34;
   const panelH = 120 + JUMPS.length * lineH;
   const panel = scene.add.container(W / 2, H / 2).setScale(fit).setDepth(1000).setVisible(false);
 

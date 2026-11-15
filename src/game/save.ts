@@ -89,6 +89,16 @@ export function beatBoss(save: SaveData, world: string): SaveData {
   return { ...save, bossesBeaten: [...beaten, world] };
 }
 
+/** TESTING ONLY: every song done (3 stars) and every boss beaten. Returns a NEW save. */
+export function unlockAll(save: SaveData): SaveData {
+  let next = save;
+  COURSE.forEach((step, i) => {
+    for (let song = 0; song < SONGS_PER_STEP; song++) next = recordSong(next, i, song, 3);
+    next = beatBoss(next, step.world);
+  });
+  return next;
+}
+
 export function isBossBeaten(save: SaveData, world: string): boolean {
   return (save.bossesBeaten ?? []).includes(world);
 }
