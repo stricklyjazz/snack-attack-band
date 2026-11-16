@@ -32,10 +32,10 @@ export const LEVELS: { id: Level; name: string; about: string }[] = [
   { id: 'hard', name: 'Hard', about: 'Longer words' },
 ];
 
-export const INSTRUMENTS = ['Mic', 'Guitar', 'Drums', 'Keyboard', 'Saxophone', 'DJ decks', 'Trumpet'];
+export const INSTRUMENTS = ['Mic', 'Guitar', 'Drums', 'Keyboard', 'Saxophone', 'DJ decks', 'Trumpet', 'Ice drums'];
 
 /** Instruments that are prizes: instrument -> the world whose boss unlocks it. */
-export const PRIZE_INSTRUMENTS: Record<string, string> = { Trumpet: 'cheese_jazz' };
+export const PRIZE_INSTRUMENTS: Record<string, string> = { Trumpet: 'cheese_jazz', 'Ice drums': 'grand_concert_hall' };
 
 /** Can this instrument be picked yet? */
 export function instrumentUnlocked(instrument: string, bossesBeaten: string[]): boolean {

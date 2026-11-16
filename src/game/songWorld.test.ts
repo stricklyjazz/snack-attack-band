@@ -10,7 +10,9 @@ describe('my song world', () => {
     expect(genreUnlocked('Dubstep', [])).toBe(false);
     expect(genreUnlocked('Dubstep', ['ice_cream_disco'])).toBe(true);
     expect(genreUnlocked('Pop', [])).toBe(true);
-    expect(INSTRUMENTS).toHaveLength(7);
+    expect(INSTRUMENTS).toHaveLength(8);
+    expect(instrumentUnlocked('Ice drums', ['cheese_jazz'])).toBe(false);
+    expect(instrumentUnlocked('Ice drums', ['grand_concert_hall'])).toBe(true);
     expect(instrumentUnlocked('Trumpet', [])).toBe(false);
     expect(instrumentUnlocked('Trumpet', ['cheese_jazz'])).toBe(true);
     expect(instrumentUnlocked('Mic', [])).toBe(true);

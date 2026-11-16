@@ -9,6 +9,7 @@ import {
   genreUnlocked,
   INSTRUMENTS,
   instrumentUnlocked,
+  PRIZE_INSTRUMENTS,
   LEVELS,
   LIGHTS,
   defaultSongSetup,
@@ -478,7 +479,7 @@ export default class SongWorldScene extends Phaser.Scene {
         cover.arc(0, -40, 14, Math.PI, 0, false);
         cover.strokePath();
         const hint = this.add
-          .text(0, 40, 'Win it in\nCheese Jazz!', { fontFamily: FONT, fontSize: '20px', fontStyle: '700', color: '#ffffff', align: 'center' })
+          .text(0, 40, PRIZE_INSTRUMENTS[n] === 'grand_concert_hall' ? 'Win the\nGrand Finale!' : 'Win it in\nCheese Jazz!', { fontFamily: FONT, fontSize: '20px', fontStyle: '700', color: '#ffffff', align: 'center' })
           .setOrigin(0.5);
         box.add([cover, hint]);
       }

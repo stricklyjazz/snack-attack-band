@@ -24,7 +24,33 @@ export const BAND: BandMember[] = [
   { id: 'gus', name: 'Gouda Gus', style: 'Jazz', joinsAfter: 'cheese_jazz' },
   // Shelly is waiting at the Grand Concert Hall: she joins as soon as Cheese Jazz is beaten (before the final fight)
   { id: 'shelly', name: 'Shelly', style: 'Latin', joinsAfter: 'cheese_jazz' },
+  // after the Grand Finale, Brain Freeze says sorry and becomes the drummer
+  { id: 'brain_freeze', name: 'Brain Freeze', style: 'Ice Beat', joinsAfter: 'grand_concert_hall' },
 ];
+
+/*
+ * Pose pictures. Every member has idle, blink, sing_open, cheer, dab, perform
+ * and oops pictures, except:
+ *  - Shelly has no "perform" (she sings instead).
+ *  - Brain Freeze only has villain poses + happy + drums. As a band member he
+ *    uses happy and his ice drum kit. His band pictures get their own texture
+ *    names (bf_band_...) so they never mix with his angry boss-fight pictures.
+ */
+const POSE_FILES: Record<string, Record<string, string>> = {
+  shelly: { perform: 'sing_open' },
+  brain_freeze: { idle: 'happy', blink: 'happy', sing_open: 'drums', cheer: 'happy', dab: 'drums', perform: 'drums', oops: 'hurt' },
+};
+
+/** Texture name for a band member's pose. */
+export function poseKey(id: string, pose: string): string {
+  return id === 'brain_freeze' ? `bf_band_${pose}` : `${id}_${pose}`;
+}
+
+/** Picture file for a band member's pose (in public/). */
+export function poseFile(id: string, pose: string): string {
+  const file = POSE_FILES[id]?.[pose] ?? pose;
+  return `characters/${id}/${id}_${file}.png`;
+}
 
 /** Has this member joined the band yet? */
 export function hasJoined(save: SaveData, member: BandMember): boolean {

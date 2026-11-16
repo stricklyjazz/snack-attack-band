@@ -203,6 +203,15 @@ export const INSTRUMENT_ART: Record<string, InstrumentArt> = {
     parts: [{ name: 'fingers', x: 182, y: 81, px: 250, py: 140, dy: 7 }],
     whole: { rotate: 5 }, fx: [300, 330], effect: 'notes',
   },
+  'Ice drums': {
+    // Brain Freeze's prize: the same drums, recolored ice blue (public/character/inst_icedrums*.png)
+    id: 'inst_icedrums', w: 468, h: 413, scale: 1.0, dy: 0.06,
+    parts: [
+      { name: 'stickL', x: 0, y: 2, px: 80, py: 115, rotate: 38 },
+      { name: 'stickR', x: 257, y: 0, px: 392, py: 120, rotate: -38 },
+    ],
+    alternate: true, whole: { dy: 4 }, fx: [234, 200], effect: 'bam',
+  },
   Trumpet: {
     id: 'inst_trumpet', w: 1517, h: 833, scale: 1.1, dy: 0,
     mouth: { ax: 20, ay: 374, below: 0, dx: -0.05 },

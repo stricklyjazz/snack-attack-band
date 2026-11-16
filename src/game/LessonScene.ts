@@ -14,7 +14,7 @@ import {
   type SongPlan,
   type Step,
 } from './newKeys';
-import { bandLayout, stageBand, type BandMember } from './band';
+import { bandLayout, poseFile, poseKey, stageBand, type BandMember } from './band';
 import { validCharacter } from './character';
 import { characterHeight, makeCharacter, playNote, preloadCharacterArt } from './characterArt';
 import { getSave } from './save';
@@ -159,7 +159,7 @@ export default class LessonScene extends Phaser.Scene {
       this.load.image(`chip_${pose}`, `characters/chip/chip_${pose}.png`);
       // the friends who joined the band play along with Chip
       if (!this.custom) {
-        for (const m of stageBand(getSave(this))) this.load.image(`${m.id}_${pose}`, `characters/${m.id}/${m.id}_${pose}.png`);
+        for (const m of stageBand(getSave(this))) this.load.image(poseKey(m.id, pose), poseFile(m.id, pose));
       }
     }
     FingerGuide.preload(this);
@@ -315,7 +315,7 @@ export default class LessonScene extends Phaser.Scene {
     this.chipSinging = true; // stop blinking while cheering
     for (const b of this.band) {
       b.busy = true;
-      b.img.setTexture(`${b.id}_cheer`);
+      b.img.setTexture(poseKey(b.id, 'cheer'));
     }
 
     this.discoParty();
@@ -531,7 +531,7 @@ export default class LessonScene extends Phaser.Scene {
     // the band sings along with a smaller hop
     for (const b of this.band) {
       b.busy = true;
-      b.img.setTexture(`${b.id}_sing_open`);
+      b.img.setTexture(poseKey(b.id, 'sing_open'));
       this.tweens.add({ targets: b.img, y: b.feetY - 12, duration: 110, yoyo: true, ease: 'Sine.easeOut' });
     }
     this.time.delayedCall(220, () => {
@@ -539,7 +539,7 @@ export default class LessonScene extends Phaser.Scene {
       this.chip.setTexture('chip_idle');
       this.chipSinging = false;
       for (const b of this.band) {
-        b.img.setTexture(`${b.id}_idle`);
+        b.img.setTexture(poseKey(b.id, 'idle'));
         b.busy = false;
       }
     });
@@ -553,7 +553,7 @@ export default class LessonScene extends Phaser.Scene {
     const placed = members.map((m: BandMember, i) => ({ m, slot: slots[i] }));
     placed.sort((a, b) => a.slot.y - b.slot.y); // back row drawn first
     for (const { m, slot } of placed) {
-      const img = this.add.image(slot.x, slot.y, `${m.id}_idle`).setOrigin(0.5, 1);
+      const img = this.add.image(slot.x, slot.y, poseKey(m.id, 'idle')).setOrigin(0.5, 1);
       const base = slot.h / img.height;
       img.setScale(base);
       root.add(img);
@@ -571,9 +571,9 @@ export default class LessonScene extends Phaser.Scene {
       });
       const blink = () => {
         if (!b.busy) {
-          img.setTexture(`${m.id}_blink`);
+          img.setTexture(poseKey(m.id, 'blink'));
           this.time.delayedCall(140, () => {
-            if (!b.busy) img.setTexture(`${m.id}_idle`);
+            if (!b.busy) img.setTexture(poseKey(m.id, 'idle'));
           });
         }
         this.time.delayedCall(Phaser.Math.Between(2400, 5000), blink);

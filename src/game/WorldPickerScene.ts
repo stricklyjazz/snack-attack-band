@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { COURSE } from './newKeys';
 import { bossOf } from './boss';
+import { poseFile, poseKey } from './band';
 import { bossWaiting, getSave, isBossBeaten, nextPlace, unlockedWorlds, worldStars } from './save';
 
 /*
@@ -81,7 +82,7 @@ export default class WorldPickerScene extends Phaser.Scene {
       this.load.image(`${w.member}_idle`, `characters/${w.member}/${w.member}_idle.png`);
       // The member who joins after this world's boss (Dottie for Disco Club)
       const joiner = bossOf(w.id)?.newMember.id;
-      if (joiner) this.load.image(`${joiner}_idle`, `characters/${joiner}/${joiner}_idle.png`);
+      if (joiner) this.load.image(poseKey(joiner, 'idle'), poseFile(joiner, 'idle')); // Brain Freeze uses his happy face here
     }
   }
 
@@ -222,7 +223,7 @@ export default class WorldPickerScene extends Phaser.Scene {
     const joiner = bossOf(world.id)?.newMember.id;
     if (unlocked && joiner && joiner !== world.member && isBossBeaten(save, world.id)) {
       member.setX(x - 52);
-      const friend = this.add.image(x + 58, MEMBER_FEET_Y + 2, `${joiner}_idle`).setOrigin(0.5, 1);
+      const friend = this.add.image(x + 58, MEMBER_FEET_Y + 2, poseKey(joiner, 'idle')).setOrigin(0.5, 1);
       const friendScale = (MEMBER_HEIGHT * 0.94) / friend.height;
       friend.setScale(friendScale);
       root.addAt(friend, root.getIndex(record));

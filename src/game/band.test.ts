@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { BAND, bandSoFar, bandLayout, joinerOf, stageBand } from './band';
+import { BAND, bandSoFar, bandLayout, joinerOf, poseFile, poseKey, stageBand } from './band';
 import { BOSSES } from './boss';
 import { beatBoss, emptySave } from './save';
 
 describe('band', () => {
-  it('has 7 members, starting with Young Chip', () => {
-    expect(BAND).toHaveLength(7);
+  it('has 8 members, starting with Young Chip and ending with Brain Freeze', () => {
+    expect(BAND).toHaveLength(8);
+    expect(BAND[7].id).toBe('brain_freeze');
     expect(BAND[0].name).toBe('Young Chip');
   });
 
@@ -20,7 +21,6 @@ describe('band', () => {
 
   it('every boss brings in a band member with the same name', () => {
     for (const world of Object.keys(BOSSES)) {
-      if (BOSSES[world].newMember.id === 'brain_freeze') continue; // he joins in the ending (built next)
       expect(joinerOf(world)?.name).toBe(BOSSES[world].newMember.name);
     }
   });
@@ -50,5 +50,13 @@ describe('band', () => {
     expect(stageBand(s).map((m) => m.id).includes('shelly')).toBe(false);
     s = beatBoss(s, 'cheese_jazz');
     expect(stageBand(s).map((m) => m.id)).toEqual(['dottie', 'slice', 'rocky', 'nana', 'gus', 'shelly']);
+  });
+
+  it("Brain Freeze's band pictures never use his angry boss poses", () => {
+    expect(poseKey('brain_freeze', 'idle')).toBe('bf_band_idle');
+    expect(poseFile('brain_freeze', 'idle')).toBe('characters/brain_freeze/brain_freeze_happy.png');
+    expect(poseFile('brain_freeze', 'perform')).toBe('characters/brain_freeze/brain_freeze_drums.png');
+    expect(poseFile('shelly', 'perform')).toBe('characters/shelly/shelly_sing_open.png');
+    expect(poseKey('dottie', 'dab')).toBe('dottie_dab');
   });
 });

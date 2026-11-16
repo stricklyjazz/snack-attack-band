@@ -47,6 +47,8 @@ const JUMPS: Jump[] = [
   { key: 'L', label: 'Cheese Jazz: YOU BEAT BRAIN FREEZE + trumpet + Gouda Gus', scene: 'BossDefeatedScene', data: { world: 'cheese_jazz' } },
   { key: 'A', label: 'Grand Concert Hall: Shelly joins (NEW BAND MEMBER)', scene: 'NewMemberScene', data: { world: 'grand_concert_hall', arrival: true } },
   { key: 'Z', label: 'GRAND FINALE: the whole band vs Brain Freeze (words!)', scene: 'FinaleBossScene', data: { world: 'grand_concert_hall' } },
+  { key: 'O', label: 'After the finale: Brain Freeze says sorry + ice drums + joins', scene: 'BrainFreezeJoinScene' },
+  { key: 'E', label: 'THE ENDING: Big Finale + YOU DID IT!', scene: 'EndingScene' },
   { key: 'U', label: 'UNLOCK EVERYTHING (saves it! whole band, prizes, worlds)', scene: 'TitleScene', unlock: true },
 ];
 
@@ -66,7 +68,7 @@ export function addTestJumpMenu(scene: Phaser.Scene) {
   const H = scene.scale.height;
   const fit = Math.min(W / 1920, H / 1080);
   const panelW = 760;
-  const lineH = 34;
+  const lineH = 31;
   const panelH = 120 + JUMPS.length * lineH;
   const panel = scene.add.container(W / 2, H / 2).setScale(fit).setDepth(1000).setVisible(false);
 
@@ -92,7 +94,7 @@ export function addTestJumpMenu(scene: Phaser.Scene) {
     const t = scene.add
       .text(-panelW / 2 + 50, y, `${j.key}   ${j.label}`, {
         fontFamily: FONT,
-        fontSize: '27px',
+        fontSize: '25px',
         fontStyle: '700',
         color: '#ffffff',
       })

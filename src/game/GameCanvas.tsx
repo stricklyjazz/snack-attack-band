@@ -23,6 +23,8 @@ import IceCreamBossScene from './IceCreamBossScene'
 import FruitBossScene from './FruitBossScene'
 import CheeseBossScene from './CheeseBossScene'
 import FinaleBossScene from './FinaleBossScene'
+import BrainFreezeJoinScene from './BrainFreezeJoinScene'
+import EndingScene from './EndingScene'
 
 export function GameCanvas() {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -37,7 +39,7 @@ export function GameCanvas() {
       width: 1920,
       height: 1080,
       // The first scene in this list is the one that shows first.
-      scene: [TitleScene, WorldPickerScene, NewKeysScene, LessonScene, SongCompleteScene, PauseScene, SettingsScene, HandColorScene, BossScene, BossDefeatedScene, NewMemberScene, MeetBandScene, SnackimalPopupScene, SnackimalsScene, SongWorldScene, MySongCompleteScene, CharacterMakerScene, PizzaBossScene, IceCreamBossScene, FruitBossScene, CheeseBossScene, FinaleBossScene, StageScene],
+      scene: [TitleScene, WorldPickerScene, NewKeysScene, LessonScene, SongCompleteScene, PauseScene, SettingsScene, HandColorScene, BossScene, BossDefeatedScene, NewMemberScene, MeetBandScene, SnackimalPopupScene, SnackimalsScene, SongWorldScene, MySongCompleteScene, CharacterMakerScene, PizzaBossScene, IceCreamBossScene, FruitBossScene, CheeseBossScene, FinaleBossScene, BrainFreezeJoinScene, EndingScene, StageScene],
       scale: {
         mode: Scale.FIT,
         autoCenter: Scale.CENTER_BOTH,

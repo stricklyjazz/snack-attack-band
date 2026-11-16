@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { BAND, hasJoined, type BandMember } from './band';
+import { BAND, hasJoined, poseFile, poseKey, type BandMember } from './band';
 import { onWindowKey } from './keys';
 import { getSave } from './save';
 
@@ -35,9 +35,10 @@ const CARD_SPOTS = [
   [771, 370],
   [1151, 370],
   [1531, 370],
-  [581, 800],
-  [961, 800],
-  [1341, 800],
+  [391, 800],
+  [771, 800],
+  [1151, 800],
+  [1531, 800],
 ];
 const MEMBER_HEIGHT = 238;
 const BEAT_MS = 450;
@@ -74,10 +75,7 @@ export default class MeetBandScene extends Phaser.Scene {
   preload() {
     this.load.image('stage_disco_club', 'backgrounds/disco_club.png');
     for (const m of BAND) {
-      for (const pose of this.dancePoses(m)) {
-        this.load.image(`${m.id}_${pose}`, `characters/${m.id}/${m.id}_${pose}.png`);
-      }
-      this.load.image(`${m.id}_idle`, `characters/${m.id}/${m.id}_idle.png`);
+      for (const pose of [...this.dancePoses(m), 'idle']) this.load.image(poseKey(m.id, pose), poseFile(m.id, pose));
     }
   }
 
@@ -167,7 +165,7 @@ export default class MeetBandScene extends Phaser.Scene {
     const frame = this.add.graphics();
     box.add(frame);
 
-    const image = this.add.image(0, 97, `${member.id}_idle`).setOrigin(0.5, 1);
+    const image = this.add.image(0, 97, poseKey(member.id, 'idle')).setOrigin(0.5, 1);
     const baseScale = MEMBER_HEIGHT / image.height;
     image.setScale(baseScale);
     box.add(image);
@@ -230,9 +228,9 @@ export default class MeetBandScene extends Phaser.Scene {
 
   // ---------- Dancing ----------
 
-  /** Shelly has no "perform" pose, so she sings instead. */
-  private dancePoses(m: BandMember) {
-    return ['cheer', 'dab', m.id === 'shelly' ? 'sing_open' : 'perform'];
+  /** Dance moves (band.ts poseFile swaps in the right picture: Shelly sings, Brain Freeze drums). */
+  private dancePoses(_m: BandMember) {
+    return ['cheer', 'dab', 'perform'];
   }
 
   private choose(i: number) {
@@ -254,7 +252,7 @@ export default class MeetBandScene extends Phaser.Scene {
     if (this.selected >= 0) {
       const old = this.cards[this.selected];
       this.drawFrame(old, false);
-      old.image.setTexture(`${old.member.id}_idle`).setFlipX(false);
+      old.image.setTexture(poseKey(old.member.id, 'idle')).setFlipX(false);
     }
     this.danceTimer?.remove();
     this.selected = i;
@@ -270,7 +268,7 @@ export default class MeetBandScene extends Phaser.Scene {
     let beat = 0;
     const next = () => {
       const move = routine[beat % routine.length];
-      card.image.setTexture(`${card.member.id}_${move.pose}`).setFlipX(move.flip);
+      card.image.setTexture(poseKey(card.member.id, move.pose)).setFlipX(move.flip);
       beat++;
     };
     next();

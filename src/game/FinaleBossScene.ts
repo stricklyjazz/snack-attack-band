@@ -129,7 +129,7 @@ export default class FinaleBossScene extends Phaser.Scene {
 
   preload() {
     this.load.image(`stage_${this.world}`, `backgrounds/${this.world}.png`);
-    const ids = ['chip', ...stageBand(getSave(this)).map((m) => m.id)].slice(0, 7);
+    const ids = ['chip', ...this.friendIds()];
     for (const id of ids) {
       for (const pose of ['idle', 'sing_open', 'cheer', 'oops']) this.load.image(`${id}_${pose}`, `characters/${id}/${id}_${pose}.png`);
     }
@@ -607,7 +607,7 @@ export default class FinaleBossScene extends Phaser.Scene {
       this.leaving = true;
       this.cameras.main.fadeOut(300, 0, 0, 0);
       this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
-        this.scene.start('BossDefeatedScene', { world: this.world });
+        this.scene.start('BrainFreezeJoinScene');
       });
     });
   }
@@ -664,9 +664,9 @@ export default class FinaleBossScene extends Phaser.Scene {
   // ===================== Screen pieces =====================
 
   private addBand(root: Phaser.GameObjects.Container) {
-    const friends = stageBand(getSave(this)).slice(0, FRIEND_SPOTS.length);
+    const friends = this.friendIds();
     const spots = [CHIP_SPOT, ...FRIEND_SPOTS.slice(0, friends.length)];
-    const ids = ['chip', ...friends.map((m) => m.id)];
+    const ids = ['chip', ...friends];
     // back row first, so the front row stands in front
     const order = ids.map((id, i) => ({ id, spot: spots[i], i })).sort((a, b) => a.spot.y - b.spot.y);
     const made: Player[] = [];
@@ -679,6 +679,14 @@ export default class FinaleBossScene extends Phaser.Scene {
       this.tweens.add({ targets: img, scaleY: base * 1.025, scaleX: base * 0.99, duration: 450, delay: i * 70, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     }
     this.band = made;
+  }
+
+  /** The friends on stage (Brain Freeze is the villain here, even when replaying after he joined). */
+  private friendIds() {
+    return stageBand(getSave(this))
+      .map((m) => m.id)
+      .filter((id) => id !== 'brain_freeze')
+      .slice(0, FRIEND_SPOTS.length);
   }
 
   private addVillain(root: Phaser.GameObjects.Container) {

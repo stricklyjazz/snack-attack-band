@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { poseFile, poseKey } from './band';
 import { bossOf, type Member } from './boss';
 import { COURSE } from './newKeys';
 import { WORLD_ORDER, getSave, nextPlace } from './save';
@@ -49,8 +50,7 @@ type Data = { world?: string; arrival?: boolean };
 const ARRIVALS: Record<string, Member> = {
   grand_concert_hall: { id: 'shelly', name: 'Shelly', role: 'Maracas', style: 'Latin' },
 };
-/** Members whose art names a pose differently (Shelly sings instead of "perform"). */
-const POSE_FILE: Record<string, Record<string, string>> = { shelly: { perform: 'sing_open' } };
+
 
 export default class NewMemberScene extends Phaser.Scene {
   private world = 'disco_club';
@@ -73,10 +73,7 @@ export default class NewMemberScene extends Phaser.Scene {
   preload() {
     this.load.image(`stage_${this.world}`, `backgrounds/${this.world}.png`);
     const id = this.member.id;
-    for (const pose of ['dab', 'perform', 'cheer']) {
-      const file = POSE_FILE[id]?.[pose] ?? pose;
-      this.load.image(`${id}_${pose}`, `characters/${id}/${id}_${file}.png`);
-    }
+    for (const pose of ['dab', 'perform', 'cheer']) this.load.image(poseKey(id, pose), poseFile(id, pose)); // band.ts picks Shelly's / Brain Freeze's pictures
   }
 
   create() {
@@ -174,7 +171,7 @@ export default class NewMemberScene extends Phaser.Scene {
   /** The new member dances: one pose per beat. */
   private addMember(root: Phaser.GameObjects.Container) {
     const id = this.member.id;
-    const m = this.add.image(FEET.x, FEET.y, `${id}_dab`).setOrigin(0.5, 1);
+    const m = this.add.image(FEET.x, FEET.y, poseKey(id, 'dab')).setOrigin(0.5, 1);
     const scale = MEMBER_HEIGHT / m.height;
     m.setScale(0);
     root.add(m);
@@ -189,7 +186,7 @@ export default class NewMemberScene extends Phaser.Scene {
         let beat = 0;
         const next = () => {
           const move = DANCE[beat % DANCE.length];
-          m.setTexture(`${id}_${move.pose}`).setFlipX(move.flip);
+          m.setTexture(poseKey(id, move.pose)).setFlipX(move.flip);
           beat++;
           this.time.delayedCall(BEAT_MS, next);
         };
@@ -230,7 +227,9 @@ export default class NewMemberScene extends Phaser.Scene {
       this.scene.launch('MeetBandScene', { from: 'NewMemberScene' });
       this.scene.pause();
     });
-    const next = this.makeButton(root, 1650, 985, 'Next song', true);
+    // after Brain Freeze joins (the last world), the button goes to the big ending
+    const last = !this.arrival && this.world === 'grand_concert_hall';
+    const next = this.makeButton(root, 1650, 985, last ? 'The big finale!' : 'Next song', true);
     next.on('pointerdown', () => this.nextSong());
     this.tweens.add({ targets: next, scale: 1.04, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
   }
@@ -284,6 +283,10 @@ export default class NewMemberScene extends Phaser.Scene {
 
   /** Next song: the first place in the next world (Pizza Rock after Disco Club). */
   private nextSong() {
+    if (!this.arrival && this.world === 'grand_concert_hall') {
+      this.goTo('EndingScene');
+      return;
+    }
     // after Gouda Gus: Shelly is waiting at the Grand Concert Hall
     const nextWorld = WORLD_ORDER[WORLD_ORDER.indexOf(this.world) + 1];
     if (!this.arrival && nextWorld && ARRIVALS[nextWorld]) {

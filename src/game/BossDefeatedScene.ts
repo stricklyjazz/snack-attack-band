@@ -160,7 +160,7 @@ export default class BossDefeatedScene extends Phaser.Scene {
     g.fillRoundedRect(-w / 2, -h / 2, w, h, 42);
     g.fillTriangle(-146, 36, -96, 36, -218, 124);
     const t = this.add
-      .text(0, 2, this.world === 'grand_concert_hall' ? "I... I'm sorry." : "I'll be back!", { fontFamily: FONT, fontSize: '42px', fontStyle: '700', color: NAVY_TEXT })
+      .text(0, 2, "I'll be back!", { fontFamily: FONT, fontSize: '42px', fontStyle: '700', color: NAVY_TEXT })
       .setOrigin(0.5);
     b.add([g, t]);
     root.add(b);
@@ -287,7 +287,6 @@ export default class BossDefeatedScene extends Phaser.Scene {
         else if (OUTFIT_PRIZES[this.world]) this.showOutfitPrize();
         else if (this.world === 'ice_cream_disco') this.showGenrePrize();
         else if (this.world === 'cheese_jazz') this.showInstrumentPrize();
-        else if (this.world === 'grand_concert_hall') this.scene.start('WorldPickerScene'); // TEMPORARY: the ending (Brain Freeze joins) comes next
         else this.toNewMember();
       },
     });
