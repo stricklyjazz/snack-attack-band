@@ -46,10 +46,16 @@ export type Lesson = {
   number: number;
   world: string; // world id, matches the World picker
   keys: string[]; // 1 or 2 new letters
-  rowName: string; // shown in the small lesson tag
   chipSays: string; // Chip's speech bubble (\n starts a new line)
   space?: boolean; // this lesson also teaches the space bar (thumbs)
 };
+
+/** How a lesson is named on screen: its letters ("W and O", "E, I and space bar"). No row names. */
+export function lessonLabel(lesson: Lesson): string {
+  const keys = lesson.keys;
+  if (lesson.space) return `${keys.join(', ')} and space bar`;
+  return keys.length === 1 ? keys[0] : `${keys.slice(0, -1).join(', ')} and ${keys[keys.length - 1]}`;
+}
 
 /** The lesson that teaches the space bar. From here on, songs can have phrases with spaces. */
 export const SPACE_LESSON = 6;
@@ -57,21 +63,21 @@ export const SPACE_LESSON = 6;
 export const SPACE = ' ';
 
 export const LESSONS: Lesson[] = [
-  { number: 1, world: 'disco_club', keys: ['F', 'J'], rowName: 'Home keys', chipSays: 'Meet your new\nkeys: F and J!' },
-  { number: 2, world: 'disco_club', keys: ['D', 'K'], rowName: 'Home keys', chipSays: 'Meet your new\nkeys: D and K!' },
-  { number: 3, world: 'disco_club', keys: ['S', 'L'], rowName: 'Home keys', chipSays: 'Meet your new\nkeys: S and L!' },
-  { number: 4, world: 'disco_club', keys: ['A'], rowName: 'Home keys', chipSays: 'Meet your new\nkey: A!' },
-  { number: 5, world: 'disco_club', keys: ['G', 'H'], rowName: 'Home keys', chipSays: 'Stretch over\nfor G and H!' },
-  { number: 6, world: 'pizza_rock', keys: ['E', 'I'], rowName: 'Top row + space bar', chipSays: 'E and I, and the\nSPACE BAR!', space: true },
-  { number: 7, world: 'pizza_rock', keys: ['R', 'U'], rowName: 'Top row', chipSays: 'Reach up for\nR and U!' },
-  { number: 8, world: 'pizza_rock', keys: ['T', 'Y'], rowName: 'Top row', chipSays: 'Reach up for\nT and Y!' },
-  { number: 9, world: 'ice_cream_disco', keys: ['W', 'O'], rowName: 'Top row', chipSays: 'Reach up for\nW and O!' },
-  { number: 10, world: 'ice_cream_disco', keys: ['Q', 'P'], rowName: 'Top row', chipSays: 'Reach up for\nQ and P!' },
-  { number: 11, world: 'fruit_reggae', keys: ['V', 'M'], rowName: 'Bottom row', chipSays: 'Reach down for\nV and M!' },
-  { number: 12, world: 'fruit_reggae', keys: ['C'], rowName: 'Bottom row', chipSays: 'Reach down for\nC!' },
-  { number: 13, world: 'cheese_jazz', keys: ['X'], rowName: 'Bottom row', chipSays: 'Reach down for\nX!' },
-  { number: 14, world: 'cheese_jazz', keys: ['Z'], rowName: 'Bottom row', chipSays: 'Reach down for\nZ!' },
-  { number: 15, world: 'cheese_jazz', keys: ['B', 'N'], rowName: 'Bottom row', chipSays: 'Reach down for\nB and N!' },
+  { number: 1, world: 'disco_club', keys: ['F', 'J'], chipSays: 'Meet your new\nkeys: F and J!' },
+  { number: 2, world: 'disco_club', keys: ['D', 'K'], chipSays: 'Meet your new\nkeys: D and K!' },
+  { number: 3, world: 'disco_club', keys: ['S', 'L'], chipSays: 'Meet your new\nkeys: S and L!' },
+  { number: 4, world: 'disco_club', keys: ['A'], chipSays: 'Meet your new\nkey: A!' },
+  { number: 5, world: 'disco_club', keys: ['G', 'H'], chipSays: 'Stretch over\nfor G and H!' },
+  { number: 6, world: 'pizza_rock', keys: ['E', 'I'], chipSays: 'E and I, and the\nSPACE BAR!', space: true },
+  { number: 7, world: 'pizza_rock', keys: ['R', 'U'], chipSays: 'Reach up for\nR and U!' },
+  { number: 8, world: 'pizza_rock', keys: ['T', 'Y'], chipSays: 'Reach up for\nT and Y!' },
+  { number: 9, world: 'ice_cream_disco', keys: ['W', 'O'], chipSays: 'Reach up for\nW and O!' },
+  { number: 10, world: 'ice_cream_disco', keys: ['Q', 'P'], chipSays: 'Reach up for\nQ and P!' },
+  { number: 11, world: 'fruit_reggae', keys: ['V', 'M'], chipSays: 'Reach down for\nV and M!' },
+  { number: 12, world: 'fruit_reggae', keys: ['C'], chipSays: 'Reach down for\nC!' },
+  { number: 13, world: 'cheese_jazz', keys: ['X'], chipSays: 'Reach down for\nX!' },
+  { number: 14, world: 'cheese_jazz', keys: ['Z'], chipSays: 'Reach down for\nZ!' },
+  { number: 15, world: 'cheese_jazz', keys: ['B', 'N'], chipSays: 'Reach down for\nB and N!' },
 ];
 
 // "left pointer finger", "right middle finger", ...
@@ -231,16 +237,26 @@ export function wordsFrom(letters: string[]): string[] {
 // Short kid-friendly phrases (2 or 3 words) and sentences. Used once the
 // space bar is learned, and only when every letter in them is learned.
 export const PHRASES = [
-  'a sad lad', 'a big dad', 'ask dad', 'all fall', 'a glad dad', 'a flash', 'add salad',
-  'she is glad', 'a fish dish', 'he hid', 'a kid is sad', 'fill a dish', 'a lake fish', 'see a fish',
-  'red hat', 'hug a kid', 'ride a jug', 'a hairy rug', 'sure dad',
-  'hot tea', 'a tall tree', 'fit kitty', 'yes sir', 'try it', 'the yeti', 'a kite', 'they hide',
-  'hot dog', 'old frog', 'good food', 'two owls', 'a wet dog', 'look out', 'how slow', 'go west',
-  'top dog', 'happy puppy', 'pop it', 'a pig pie', 'ship shop', 'quiet pup', 'apple pie', 'soup pot',
-  'my mom', 'love it', 'move it', 'mud pie', 'jump up', 'five vans', 'milk moo',
-  'cool cat', 'ice cold', 'cut cake', 'music car', 'a cup of cocoa',
-  'six fox', 'zoo zip', 'fizz pop', 'jazz cat', 'lazy ox', 'mix it',
-  'big bus', 'fun run', 'hot sun', 'band camp', 'snow fun', 'bubble bath', 'ten buns', 'banana bread',
+  // E I (with the home row)
+  'she is glad', 'a fish dish', 'he hid', 'a kid is sad', 'fill a dish', 'a lake fish', 'see a fish', 'he is glad', 'a big lid',
+  // R U
+  'hug a kid', 'ride a jug', 'sure dad', 'a red rug', 'her fur', 'a huge rug', 'she is sure', 'a red lid', 'free rides', 'a huge deer', 'rush a dish', 'sugar jar',
+  // T Y
+  'red hat', 'a hairy rug', 'a tall tree', 'fit kitty', 'yes sir', 'try it', 'the yeti', 'a kite', 'they hide', 'tasty tea', 'stay here', 'a fat yak',
+  // W O
+  'hot dog', 'old frog', 'good food', 'two owls', 'a wet dog', 'look out', 'how slow', 'go west', 'wow look', 'a slow owl', 'two wet dogs', 'whoa there',
+  // Q P
+  'top dog', 'happy puppy', 'pop it', 'a pig pie', 'ship shop', 'quiet pup', 'apple pie', 'soup pot', 'a quiet owl', 'quit it', 'a soft quilt', 'the queen', 'quiet please', 'four quails', 'a pup quit',
+  // V M
+  'my mom', 'love it', 'move it', 'mud pie', 'jump up', 'milk moo', 'five apples', 'love you', 'a happy vet', 'seven owls', 'drive slow', 'very happy', 'vote yes', 'my visit', 'five moms',
+  // C
+  'cool cat', 'ice cold', 'cut cake', 'music car', 'a cup of cocoa', 'cute cat', 'cool cup', 'a cookie', 'clap clap', 'catch it', 'crispy taco', 'pick a card', 'cold cocoa',
+  // X
+  'six fox', 'mix it', 'fix it', 'a fox box', 'relax', 'six cups', 'mix a cake', 'six owls', 'fix the box', 'max the fox', 'extra milk', 'a wax pot',
+  // Z
+  'zoo zip', 'fizz pop', 'jazz cat', 'lazy ox', 'zip it', 'a pizza', 'zoom zoom', 'crazy fox', 'fuzzy cat', 'a cozy zoo', 'zigzag', 'a lazy dog', 'pizza pie',
+  // B N
+  'big bus', 'fun run', 'hot sun', 'band camp', 'snow fun', 'bubble bath', 'ten buns', 'banana bread', 'a brown bear', 'nine bees', 'a blue boat', 'a new bike', 'be nice', 'sunny beach', 'big band',
 ];
 export const SENTENCES = [
   'the dog can jump', 'the cat is cool', 'we like pizza', 'my band is fun', 'the sun is hot',
@@ -384,28 +400,37 @@ function makePairs(words: string[], random: () => number): string[] {
  * Prefer ones that use the step's focus letters. Spaces are typed too.
  */
 function makeChunkSong(kind: SongKind, pool: string[], focus: string[], minLetters: number, random: () => number): SongPlan {
-  const f = new Set(focus.map((k) => k.toLowerCase()));
-  const focused = pool.filter((p) => [...p].some((c) => f.has(c)));
-  const pick = (list: string[]) => list[Math.floor(random() * list.length)];
+  const f = focus.map((k) => k.toLowerCase());
+  // only phrases with at least one focus letter (when there are enough of them)
+  const focused = pool.filter((p) => f.some((c) => p.includes(c)));
+  const list = focused.length >= 3 ? focused : pool;
+  const count = (c: string, chosen: string[]) => chosen.reduce((n, p) => n + [...p].filter((x) => x === c).length, 0);
   const chosen: string[] = [];
-  let count = 0;
+  let letters = 0;
   let guard = 0;
-  while (count < minLetters && guard++ < 200) {
-    const useFocus = focused.length > 0 && (chosen.length === 0 || random() < 0.6);
-    const p = pick(useFocus ? focused : pool);
-    if (chosen.includes(p) && guard < 150) continue;
+  // keep going until the song is long enough AND every focus letter shows up at least twice
+  // (only for lessons with 1-3 new letters; reviews cover a whole world, so they just prefer its letters)
+  const cover = f.length <= 3 && focused.length >= 3;
+  const needMore = () => letters < minLetters || (cover && f.some((c) => count(c, chosen) < 2));
+  while (needMore() && guard++ < 200) {
+    // prefer phrases with the focus letter we have the least of
+    const want = [...f].sort((a, b) => count(a, chosen) - count(b, chosen))[0];
+    const fresh = list.filter((p) => !chosen.includes(p));
+    const options = fresh.filter((p) => p.includes(want));
+    const from = options.length > 0 && random() < 0.85 ? options : fresh.length > 0 ? fresh : list;
+    const p = from[Math.floor(random() * from.length)];
     chosen.push(p);
-    count += p.length;
+    letters += p.length;
   }
-  const letters: string[] = [];
+  const out: string[] = [];
   const wordOf: number[] = [];
   chosen.forEach((p, i) => {
     for (const c of p) {
-      letters.push(c === SPACE ? SPACE : c.toUpperCase());
+      out.push(c === SPACE ? SPACE : c.toUpperCase());
       wordOf.push(i);
     }
   });
-  return { kind, letters, words: chosen, wordOf };
+  return { kind, letters: out, words: chosen, wordOf };
 }
 
 /*
@@ -414,26 +439,6 @@ function makeChunkSong(kind: SongKind, pool: string[], focus: string[], minLette
  * and after that most words do too.
  */
 function makeWordSong(words: string[], focus: string[], random: () => number): SongPlan {
-  const f = new Set(focus.map((k) => k.toLowerCase()));
-  const focusWords = words.filter((w) => [...w].some((c) => f.has(c)));
-  const pick = (pool: string[]) => pool[Math.floor(random() * pool.length)];
-  const chosen: string[] = [];
-  let count = 0;
-  let guard = 0;
-  while (count < 10 && guard++ < 200) {
-    const useFocus = focusWords.length > 0 && (chosen.length === 0 || random() < 0.6);
-    const w = pick(useFocus ? focusWords : words);
-    if (chosen.includes(w) && guard < 150) continue; // try not to repeat a word
-    chosen.push(w);
-    count += w.length;
-  }
-  const letters: string[] = [];
-  const wordOf: number[] = [];
-  chosen.forEach((w, i) => {
-    for (const c of w) {
-      letters.push(c.toUpperCase());
-      wordOf.push(i);
-    }
-  });
-  return { kind: 'words', letters, words: chosen, wordOf };
+  // same rules as phrases: every word has a new letter, and each new letter shows up twice
+  return makeChunkSong('words', words, focus, 10, random);
 }

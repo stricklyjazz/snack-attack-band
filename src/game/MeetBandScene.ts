@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { BAND, hasJoined, poseFile, poseKey, type BandMember } from './band';
+import { BAND, drumsInsteadOfPoses, hasJoined, poseFile, poseKey, type BandMember } from './band';
 import { onWindowKey } from './keys';
 import { getSave } from './save';
 
@@ -267,9 +267,15 @@ export default class MeetBandScene extends Phaser.Scene {
     ];
     let beat = 0;
     const next = () => {
-      const move = routine[beat % routine.length];
-      card.image.setTexture(poseKey(card.member.id, move.pose)).setFlipX(move.flip);
       beat++;
+      if (drumsInsteadOfPoses(card.member.id)) {
+        // Brain Freeze drums on the beat: bang (squash) and a little hop
+        this.tweens.add({ targets: card.image, scaleY: card.baseScale * 0.92, duration: 90, yoyo: true });
+        this.tweens.add({ targets: card.image, y: 97 - 14, duration: 110, yoyo: true, ease: 'Sine.easeOut' });
+        return;
+      }
+      const move = routine[(beat - 1) % routine.length];
+      card.image.setTexture(poseKey(card.member.id, move.pose)).setFlipX(move.flip);
     };
     next();
     this.danceTimer = this.time.addEvent({ delay: BEAT_MS, loop: true, callback: next });

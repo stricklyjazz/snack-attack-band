@@ -54,8 +54,9 @@ describe('band', () => {
 
   it("Brain Freeze's band pictures never use his angry boss poses", () => {
     expect(poseKey('brain_freeze', 'idle')).toBe('bf_band_idle');
-    expect(poseFile('brain_freeze', 'idle')).toBe('characters/brain_freeze/brain_freeze_happy.png');
-    expect(poseFile('brain_freeze', 'perform')).toBe('characters/brain_freeze/brain_freeze_drums.png');
+    expect(poseFile('brain_freeze', 'idle')).toBe('characters/brain_freeze/brain_freeze_drums.png');
+    expect(poseFile('brain_freeze', 'perform')).toBe('characters/brain_freeze/brain_freeze_drums.png'); // every pose = same picture: no jumping
+    expect(poseFile('brain_freeze', 'happy')).toBe('characters/brain_freeze/brain_freeze_happy.png');
     expect(poseFile('shelly', 'perform')).toBe('characters/shelly/shelly_sing_open.png');
     expect(poseKey('dottie', 'dab')).toBe('dottie_dab');
   });

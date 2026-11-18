@@ -55,6 +55,7 @@ export default class EndingScene extends Phaser.Scene {
     for (const m of BAND) {
       for (const pose of ['idle', 'cheer', 'dab', 'perform']) this.load.image(poseKey(m.id, pose), poseFile(m.id, pose));
     }
+    for (const pose of ['drums', 'happy']) this.load.image(poseKey('brain_freeze', pose), poseFile('brain_freeze', pose));
   }
 
   create() {
@@ -108,7 +109,7 @@ export default class EndingScene extends Phaser.Scene {
     }
 
     // Brain Freeze drums at the back
-    const drummer = this.add.image(DRUMMER.x, DRUMMER.y, poseKey('brain_freeze', 'perform')).setOrigin(0.5, 1);
+    const drummer = this.add.image(DRUMMER.x, DRUMMER.y, poseKey('brain_freeze', 'drums')).setOrigin(0.5, 1);
     const ds = DRUMMER.h / drummer.height;
     drummer.setScale(ds);
     layer.add(drummer);
@@ -193,7 +194,7 @@ export default class EndingScene extends Phaser.Scene {
     // Chip dabs on the left, Brain Freeze cheers on the right
     const chip = this.add.image(300, 760, poseKey('chip', 'dab')).setOrigin(0.5, 1);
     chip.setScale(440 / chip.height);
-    const bf = this.add.image(1620, 760, poseKey('brain_freeze', 'cheer')).setOrigin(0.5, 1);
+    const bf = this.add.image(1620, 760, poseKey('brain_freeze', 'happy')).setOrigin(0.5, 1);
     bf.setScale(440 / bf.height);
     layer.add([chip, bf]);
     let flip = false;

@@ -33,13 +33,21 @@ export const BAND: BandMember[] = [
  * and oops pictures, except:
  *  - Shelly has no "perform" (she sings instead).
  *  - Brain Freeze only has villain poses + happy + drums. As a band member he
- *    uses happy and his ice drum kit. His band pictures get their own texture
+ *    plays his ice drum kit in every pose (one picture, so his size never jumps). His band pictures get their own texture
  *    names (bf_band_...) so they never mix with his angry boss-fight pictures.
  */
 const POSE_FILES: Record<string, Record<string, string>> = {
   shelly: { perform: 'sing_open' },
-  brain_freeze: { idle: 'happy', blink: 'happy', sing_open: 'drums', cheer: 'happy', dab: 'drums', perform: 'drums', oops: 'hurt' },
+  // in the band he ALWAYS plays his ice drum kit: every pose is the same drums picture, so his
+  // size never jumps (he moves by drumming: squash + hop). 'happy' (no kit) is used on the
+  // world record and the YOU DID IT page.
+  brain_freeze: { idle: 'drums', blink: 'drums', sing_open: 'drums', cheer: 'drums', dab: 'drums', perform: 'drums', oops: 'drums' },
 };
+
+/** Members who don't swap pictures to dance: they move by drumming instead (squash + hop). */
+export function drumsInsteadOfPoses(id: string): boolean {
+  return id === 'brain_freeze';
+}
 
 /** Texture name for a band member's pose. */
 export function poseKey(id: string, pose: string): string {

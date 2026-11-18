@@ -9,12 +9,13 @@ import {
   SPACE,
   showsWords,
   lessonByNumber,
+  lessonLabel,
   makeStepSong,
   stepKeys,
   type SongPlan,
   type Step,
 } from './newKeys';
-import { bandLayout, poseFile, poseKey, stageBand, type BandMember } from './band';
+import { bandLayout, drumsInsteadOfPoses, poseFile, poseKey, stageBand, type BandMember } from './band';
 import { validCharacter } from './character';
 import { characterHeight, makeCharacter, playNote, preloadCharacterArt } from './characterArt';
 import { getSave } from './save';
@@ -533,6 +534,8 @@ export default class LessonScene extends Phaser.Scene {
       b.busy = true;
       b.img.setTexture(poseKey(b.id, 'sing_open'));
       this.tweens.add({ targets: b.img, y: b.feetY - 12, duration: 110, yoyo: true, ease: 'Sine.easeOut' });
+      // Brain Freeze bangs his drums (a quick squash) since his picture doesn't change
+      if (drumsInsteadOfPoses(b.id)) this.tweens.add({ targets: b.img, scaleY: b.img.scaleY * 0.93, duration: 80, yoyo: true });
     }
     this.time.delayedCall(220, () => {
       if (this.finished) return; // keep cheering at the end
@@ -670,7 +673,7 @@ export default class LessonScene extends Phaser.Scene {
       text = `My Song: ${this.custom.genre} on ${this.custom.instrument}`;
     } else if (this.step.kind === 'lesson') {
       const lesson = lessonByNumber(this.step.lesson);
-      text = `Level ${lesson.number}: ${lesson.rowName} ${lesson.keys.join(' and ')}`;
+      text = `Level ${lesson.number}: ${lessonLabel(lesson)}`;
     } else {
       const keys = stepKeys(this.step);
       text = keys.length <= 10 ? `${this.step.title}: ${keys.join(' ')}` : `${this.step.title}: all ${keys.length} letters`;

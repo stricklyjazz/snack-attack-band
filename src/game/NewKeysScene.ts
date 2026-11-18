@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { COURSE, FINGERS, LESSONS, fingerName, type Lesson, type Zone } from './newKeys';
+import { COURSE, FINGERS, LESSONS, fingerName, lessonLabel, type Lesson, type Zone } from './newKeys';
 
 /*
  * Snack Attack Band - "NEW KEYS!" intro, shown before each lesson.
@@ -121,10 +121,10 @@ export default class NewKeysScene extends Phaser.Scene {
     this.tweens.add({ targets: banner, scale: 1, duration: 450, ease: 'Back.easeOut' });
   }
 
-  // ---------- "Lesson 1 · Home keys" ----------
+  // ---------- "Lesson 1 · F and J" ----------
   private addLessonTag(root: Phaser.GameObjects.Container) {
     const t = this.add
-      .text(0, 1, `Lesson ${this.lesson.number} · ${this.lesson.rowName}`, {
+      .text(0, 1, `Lesson ${this.lesson.number} · ${lessonLabel(this.lesson)}`, {
         fontFamily: FONT,
         fontSize: '23px',
         fontStyle: '700',

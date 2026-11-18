@@ -73,7 +73,10 @@ export default class NewMemberScene extends Phaser.Scene {
   preload() {
     this.load.image(`stage_${this.world}`, `backgrounds/${this.world}.png`);
     const id = this.member.id;
-    for (const pose of ['dab', 'perform', 'cheer']) this.load.image(poseKey(id, pose), poseFile(id, pose)); // band.ts picks Shelly's / Brain Freeze's pictures
+    for (const pose of ['dab', 'perform', 'cheer', 'drums']) {
+      if (pose === 'drums' && id !== 'brain_freeze') continue;
+      this.load.image(poseKey(id, pose), poseFile(id, pose)); // band.ts picks Shelly's / Brain Freeze's pictures
+    }
   }
 
   create() {
@@ -171,7 +174,9 @@ export default class NewMemberScene extends Phaser.Scene {
   /** The new member dances: one pose per beat. */
   private addMember(root: Phaser.GameObjects.Container) {
     const id = this.member.id;
-    const m = this.add.image(FEET.x, FEET.y, poseKey(id, 'dab')).setOrigin(0.5, 1);
+    // Brain Freeze plays his ice drum kit the whole time (one picture, so his size never jumps)
+    const drummer = id === 'brain_freeze';
+    const m = this.add.image(FEET.x, FEET.y, poseKey(id, drummer ? 'drums' : 'dab')).setOrigin(0.5, 1);
     const scale = MEMBER_HEIGHT / m.height;
     m.setScale(0);
     root.add(m);
@@ -186,6 +191,13 @@ export default class NewMemberScene extends Phaser.Scene {
         let beat = 0;
         const next = () => {
           const move = DANCE[beat % DANCE.length];
+          if (drummer) {
+            // bang on the beat: a quick squash instead of a pose swap
+            this.tweens.add({ targets: m, scaleY: scale * 0.95, duration: 90, yoyo: true });
+            beat++;
+            this.time.delayedCall(BEAT_MS, next);
+            return;
+          }
           m.setTexture(poseKey(id, move.pose)).setFlipX(move.flip);
           beat++;
           this.time.delayedCall(BEAT_MS, next);

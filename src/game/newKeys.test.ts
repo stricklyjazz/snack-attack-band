@@ -15,6 +15,7 @@ import {
   PHRASES,
   SENTENCES,
   wordsFrom,
+  lessonLabel,
 } from './newKeys';
 
 const tripled = (s: string[]) => s.some((k, i) => i >= 2 && s[i - 1] === k && s[i - 2] === k);
@@ -152,5 +153,25 @@ describe('space bar, phrases and sentences', () => {
 
   it('phrases and sentences are plain lowercase letters and single spaces', () => {
     for (const p of [...PHRASES, ...SENTENCES]) expect(/^[a-z]+( [a-z]+)+$/.test(p) || /^[a-z]+$/.test(p)).toBe(true);
+  });
+
+  it("every lesson's word and phrase songs use that lesson's new letters (each at least twice)", () => {
+    for (const l of LESSONS) {
+      const i = COURSE.findIndex((s) => s.kind === 'lesson' && s.lesson === l.number);
+      for (let run = 0; run < 40; run++) {
+        for (const song of [1, 2]) {
+          const plan = makeStepSong(i, song);
+          if (plan.kind !== 'words' && plan.kind !== 'phrases') continue;
+          plan.words.forEach((w) => expect(l.keys.some((k) => w.toUpperCase().includes(k))).toBe(true));
+          for (const k of l.keys) expect(plan.letters.filter((x) => x === k).length).toBeGreaterThan(1);
+        }
+      }
+    }
+  });
+
+  it('lesson names are their letters, never a row name', () => {
+    expect(lessonLabel(LESSONS[8])).toBe('W and O');
+    expect(lessonLabel(LESSONS[5])).toBe('E, I and space bar');
+    expect(lessonLabel(LESSONS[11])).toBe('C');
   });
 });
