@@ -204,7 +204,7 @@ function wobble(m: number, t: number, d: number, rate: number, v = 0.16) {
 
 // ===================== the beats (16 steps per bar) =====================
 
-type Beat = { bpm: number; swing?: number; step: (i: number, bar: number, t: number, step: number) => void };
+type Beat = { bpm: number; swing?: number; steps?: number /* steps per bar: 16 (4 beats) or 12 (3 beats) */; step: (i: number, bar: number, t: number, step: number) => void };
 
 const BEATS: Record<string, Beat> = {
   // ---- worlds ----
@@ -585,7 +585,6 @@ const SCREEN_SONGS: Record<string, [string, number]> = {
   new_member: ['funk', 21],
   meet_band: ['disco', 40],
   snackimals: ['chill', 8],
-  song_world: ['hiphop', 4],
   character_maker: ['house', 30],
   brain_freeze_sorry: ['chill', 31],
   ending: ['anthem', 9],
@@ -601,18 +600,386 @@ for (const [name, [style, seed]] of Object.entries(SCREEN_SONGS)) BEATS[name] = 
 /** The boss fight beat for a world. */
 export const bossBeat = (world: string) => `boss_${world}`;
 
-/** My Song World: the closest beat for each genre. */
+// ===================== My Song World: a song for every genre =====================
+
+const pluck = (m: number, t: number, v = 0.05, d = 0.18) => { tone({ f: hz(m), type: 'triangle', d, v, t }); tone({ f: hz(m + 12), d: d * 0.4, v: v * 0.4, t }); };
+const organ = (notes: number[], t: number, d: number, v = 0.03) =>
+  notes.forEach((m) => { tone({ f: hz(m), d, v, a: 0.03, t }); tone({ f: hz(m + 12), d, v: v * 0.6, a: 0.03, t }); tone({ f: hz(m + 19), d, v: v * 0.3, a: 0.03, t }); });
+const strings = (notes: number[], t: number, d: number, v = 0.012) =>
+  notes.forEach((m) => [-8, 8].forEach((det) => tone({ type: 'sawtooth', f: hz(m), det, d, v, a: Math.min(0.4, d / 3), lp: 1600, t })));
+const tamb = (t: number, v = 0.06) => noise({ t, d: 0.12, v, type: 'bandpass', f: 8000, q: 1.5 });
+const conga = (t: number, high: boolean, v = 0.3) => tone({ f: high ? 330 : 220, to: high ? 300 : 190, d: 0.18, v, t });
+const cowbell = (t: number, v = 0.06) => { tone({ f: 800, type: 'square', d: 0.12, v, lp: 2500, t }); tone({ f: 540, type: 'square', d: 0.12, v: v * 0.7, lp: 2500, t }); };
+const BLUESY = [0, 2, 3, 5, 7, 9, 10];
+const MINOR_H = [0, 2, 3, 5, 7, 8, 11];
+
+Object.assign(STYLES, {
+  pop: {
+    bpm: [100, 116], scales: [MAJOR], roots: [53, 60], progs: [[0, 4, 5, 3], [5, 3, 0, 4], [0, 5, 3, 4]],
+    drums: [(i: number, bar: number, t: number) => { if (i === 0 || i === 8 || i === 10) kick(t); if (i === 4 || i === 12) { clap(t, 0.3); snare(t, 0.15); } shaker(t, i % 2 ? 0.03 : 0.05); fill(bar, i, t); }],
+    bass: (i: number, c: Ctx, t: number) => { if (i === 0 || i === 3 || i === 8 || i === 10) tone({ f: hz(c.root - 24), type: 'triangle', d: 0.25, v: 0.3, t }); },
+    comp: (i: number, c: Ctx, t: number) => { if (i === 0 || i === 6 || i === 10) piano(c.ch, t, 0.35, 0.045); },
+    lead: (m: number, t: number, d: number) => { tone({ f: hz(m), type: 'square', d, v: 0.035, lp: 3000, t }); tone({ f: hz(m + 12), type: 'triangle', d, v: 0.025, t }); },
+    density: 0.55,
+  },
+  country: {
+    bpm: [100, 112], scales: [MAJOR], roots: [52, 57], progs: [[0, 3, 4, 0], [0, 0, 3, 4], [0, 4, 3, 0]],
+    drums: [(i: number, bar: number, t: number) => { if (i === 0 || i === 8) kick(t, 0.7); if (i % 2 === 0) brush(t, i === 4 || i === 12 ? 0.12 : 0.05); if (i === 4 || i === 12) snare(t, 0.15); }],
+    bass: (i: number, c: Ctx, t: number) => { if (i % 4 === 0) tone({ f: hz(c.root - 24 + (i % 8 === 4 ? 7 : 0)), type: 'triangle', d: 0.3, v: 0.32, t }); },
+    comp: (i: number, c: Ctx, t: number) => { pluck(c.ch[[0, 1, 2, 1][i % 4]] + 12, t, 0.025, 0.12); }, // banjo roll
+    lead: (m: number, t: number, d: number) => tone({ f: hz(m), type: 'sawtooth', d, v: 0.035, a: 0.04, lp: 2200, t }), // fiddle
+    density: 0.45,
+  },
+  blues: {
+    bpm: [76, 86], swing: 0.33, scales: [BLUESY], roots: [50, 55], sevenths: true, progs: [[0, 3, 0, 4], [0, 0, 3, 0], [3, 3, 0, 4]],
+    drums: [(i: number, bar: number, t: number) => { if (i === 0 || i === 8) kick(t, 0.7); if (i === 4 || i === 12) snare(t, 0.3); if (i % 2 === 0) ride(t, 0.04); }],
+    bass: (i: number, c: Ctx, t: number) => { if (i % 4 === 0) tone({ f: hz(c.root - 24 + [0, 4, 7, 9][i / 4]), type: 'triangle', d: 0.35, v: 0.3, t }); }, // boogie walk
+    comp: (i: number, c: Ctx, t: number) => { if (i === 2 || i === 6 || i === 10 || i === 14) piano(c.ch, t, 0.2, 0.035); },
+    lead: (m: number, t: number, d: number) => tone({ f: hz(m), type: 'square', d, v: 0.04, a: 0.03, lp: 1300, t }), // harmonica
+    density: 0.35,
+  },
+  classical: {
+    bpm: [88, 100], scales: [MAJOR, MINOR_H], roots: [53, 58], progs: [[0, 3, 4, 0], [0, 5, 3, 4], [0, 4, 5, 4]],
+    drums: [(i: number, bar: number, t: number) => { if (i === 0 && bar % 4 === 0) tom(t, 38, 0.35); }], // soft timpani
+    bass: (i: number, c: Ctx, t: number) => { if (i === 0 || i === 8) tone({ f: hz(c.root - 24), d: 0.8, v: 0.25, a: 0.05, t }); }, // cello
+    comp: (i: number, c: Ctx, t: number, step: number) => { if (i === 0) strings(c.ch, t, step * 16); if (i % 4 === 2) pluck(c.ch[(i / 2 + c.bar) % 3] + 12, t, 0.03, 0.4); }, // strings + harp
+    lead: (m: number, t: number, d: number) => { tone({ f: hz(m), type: 'sawtooth', d: d * 1.1, v: 0.03, a: 0.06, lp: 2400, t }); tone({ f: hz(m), d: d * 1.1, v: 0.03, a: 0.06, t }); }, // violin
+    density: 0.4,
+  },
+  electronic: { // synthwave
+    bpm: [100, 108], scales: [MINOR, DORIAN], roots: [50, 56], progs: [[0, 5, 3, 4], [0, 3, 5, 4], [5, 3, 0, 4]],
+    drums: [(i: number, bar: number, t: number) => { if (i === 0 || i === 8) kick(t); if (i === 4 || i === 12) { snare(t, 0.35); clap(t, 0.25); } if (i % 2 === 0) hat(t, 0.06); }],
+    bass: (i: number, c: Ctx, t: number) => { if (i % 2 === 0) tone({ f: hz(c.root - 24 + (i % 4 === 2 ? 12 : 0)), type: 'sawtooth', d: 0.12, v: 0.15, lp: 700, t }); },
+    comp: (i: number, c: Ctx, t: number) => { tone({ f: hz(c.ch[i % 3] + 12), type: 'square', d: 0.08, v: 0.015, lp: 2000, t }); if (i === 0) saw(c.ch, { d: 2, v: 0.006, a: 0.3, t }); },
+    lead: (m: number, t: number, d: number) => saw([m], { d, v: 0.012, lp: 2500, t }),
+    density: 0.4,
+  },
+  edm: {
+    bpm: [126, 130], scales: [MINOR, MAJOR], roots: [53, 58], progs: [[0, 5, 3, 4], [5, 3, 0, 4], [0, 3, 5, 4]],
+    drums: [(i: number, bar: number, t: number) => { if (i % 4 === 0) kick(t, 1); if (i === 4 || i === 12) clap(t, 0.3); if (i % 4 === 2) hat(t, 0.1, true); if (bar % 8 === 7 && i === 0) riser(t, 2, 0.1); if (i === 0 && bar % 8 === 0) crash(t, 0.14); }],
+    bass: (i: number, c: Ctx, t: number) => { if (i % 4 >= 2) tone({ f: hz(c.root - 24), type: 'sawtooth', d: 0.1, v: 0.15, lp: 900, t }); }, // pumping
+    comp: (i: number, c: Ctx, t: number) => { if (i % 4 === 2) saw(c.ch.map((m) => m + 12), { d: 0.14, v: 0.012, t }); },
+    lead: (m: number, t: number, d: number) => saw([m], { d, v: 0.014, lp: 4000, t }),
+    density: 0.5,
+  },
+  techno: {
+    bpm: [128, 134], scales: [MINOR], roots: [48, 53], progs: [[0, 0, 0, 5], [0, 0, 6, 0], [0, 3, 0, 0]],
+    drums: [(i: number, bar: number, t: number) => { if (i % 4 === 0) kick(t, 1); if (i % 4 === 2) hat(t, 0.11, true); else hat(t, 0.03); if (i === 4 || i === 12) clap(t, 0.15); if (i === 14 && bar % 2) rim(t, 0.15); }],
+    bass: (i: number, c: Ctx, t: number) => { if (i % 4 !== 0) tone({ f: hz(c.root - 24), type: 'sawtooth', d: 0.08, v: 0.12, lp: 380, t }); }, // rumble
+    comp: () => undefined,
+    lead: (m: number, t: number, d: number) => tone({ f: hz(m - 12), type: 'sawtooth', d: Math.min(d, 0.15), v: 0.05, lp: 1100, t }), // acid
+    density: 0.5,
+  },
+  dubstep: {
+    bpm: [140, 140], scales: [MINOR], roots: [50, 55], progs: [[0, 0, 5, 4], [0, 3, 0, 6]],
+    drums: [(i: number, bar: number, t: number) => { if (i === 0 || i === 10) kick(t, 1); if (i === 8) { snare(t, 0.5); clap(t, 0.3); } if (i % 2 === 0) hat(t, 0.05); }],
+    bass: (i: number, c: Ctx, t: number, step: number) => { if (i === 0) wobble(c.root - 24, t, step * 6, 3); if (i === 8) wobble(c.root - 24, t, step * 6, c.bar % 2 ? 8 : 4); },
+    comp: () => undefined,
+    lead: (m: number, t: number, d: number) => tone({ f: hz(m), type: 'square', d, v: 0.035, lp: 2500, t }),
+    density: 0.25,
+  },
+  kpop: {
+    bpm: [120, 128], scales: [MAJOR, MINOR], roots: [53, 60], progs: [[0, 4, 5, 3], [3, 4, 2, 5], [0, 5, 3, 4]],
+    drums: [(i: number, bar: number, t: number) => { if (i % 4 === 0) kick(t); if (i === 4 || i === 12) { clap(t, 0.32); snare(t, 0.15); } hat(t, i % 2 ? 0.03 : 0.06); if (bar % 8 === 7 && i === 0) riser(t, 2, 0.08); }],
+    bass: (i: number, c: Ctx, t: number) => { if (i % 2 === 0) tone({ f: hz(c.root - 24 + (i % 4 === 2 ? 12 : 0)), type: 'sawtooth', d: 0.12, v: 0.15, lp: 900, t }); },
+    comp: (i: number, c: Ctx, t: number) => { if (i === 0 || i === 6 || i === 10) saw(c.ch.map((m) => m + 12), { d: 0.2, v: 0.01, t }); },
+    lead: (m: number, t: number, d: number) => { tone({ f: hz(m), type: 'square', d, v: 0.035, lp: 3500, t }); tone({ f: hz(m + 12), d, v: 0.03, t }); },
+    density: 0.6,
+  },
+  punk: {
+    bpm: [168, 176], scales: [MAJOR, MIXO], roots: [52, 57], progs: [[0, 4, 5, 3], [0, 3, 4, 3], [0, 5, 3, 4]],
+    drums: [(i: number, bar: number, t: number) => { if (i === 0 || i === 8) kick(t); if (i === 4 || i === 12) snare(t, 0.5); if (i % 2 === 0) hat(t, 0.08, true); if (i === 0 && bar % 4 === 0) crash(t, 0.15); }],
+    bass: (i: number, c: Ctx, t: number) => { if (i % 2 === 0) tone({ f: hz(c.root - 24), type: 'triangle', d: 0.15, v: 0.28, t }); },
+    comp: (i: number, c: Ctx, t: number) => { if (i % 2 === 0) gtr(c.root - 12, t, 0.15, 0.055); },
+    lead: (m: number, t: number, d: number) => tone({ f: hz(m), type: 'sawtooth', d, v: 0.04, lp: 2000, t }),
+    density: 0.4,
+  },
+  metal: {
+    bpm: [130, 140], scales: [MINOR, MINOR_H], roots: [48, 52], progs: [[0, 0, 5, 6], [0, 6, 5, 4], [0, 0, 3, 4]],
+    drums: [(i: number, bar: number, t: number) => { if (i % 2 === 0) kick(t, 0.9); if (i === 4 || i === 12) snare(t, 0.55); if (i % 4 === 0) crash(t, 0.06); if (bar % 8 === 7 && i >= 12) tom(t, 47 - (i - 12) * 3, 0.45); }],
+    bass: (i: number, c: Ctx, t: number) => { if (i % 2 === 0) tone({ f: hz(c.root - 24), type: 'triangle', d: 0.12, v: 0.3, t }); },
+    comp: (i: number, c: Ctx, t: number) => { if (i === 0 || i === 6 || i === 12) gtr(c.root - 12, t, 0.3, 0.07); else gtr(c.root - 12, t, 0.07, 0.05, true); }, // chugs
+    lead: (m: number, t: number, d: number) => { tone({ f: hz(m), type: 'sawtooth', d, v: 0.035, lp: 2600, t }); tone({ f: hz(m), type: 'sawtooth', d, v: 0.025, lp: 2600, t, det: 14 }); },
+    density: 0.45,
+  },
+  indie: {
+    bpm: [112, 120], scales: [MAJOR, MIXO], roots: [52, 57], progs: [[0, 3, 5, 4], [3, 0, 4, 5], [0, 4, 3, 3]],
+    drums: [(i: number, bar: number, t: number) => { if (i === 0 || i === 7 || i === 8) kick(t, 0.8); if (i === 4 || i === 12) snare(t, 0.35); if (i % 2 === 0) hat(t, 0.06); if (i === 6 || i === 14) tamb(t, 0.05); }],
+    bass: (i: number, c: Ctx, t: number) => { if (i % 2 === 0) tone({ f: hz(c.root - 24), type: 'triangle', d: 0.2, v: 0.26, t }); },
+    comp: (i: number, c: Ctx, t: number, step: number) => { if ([0, 3, 6, 8, 11, 14].includes(i)) c.ch.forEach((m, k) => pluck(m, t + (k * step) / 8, 0.022, 0.25)); }, // jangly strum
+    lead: (m: number, t: number) => { tone({ f: hz(m + 12), d: 0.4, v: 0.06, t }); tone({ f: hz(m + 24), d: 0.15, v: 0.015, t }); }, // glockenspiel
+    density: 0.4,
+  },
+  latin: { // salsa
+    bpm: [96, 104], scales: [MINOR, MAJOR], roots: [52, 57], progs: [[0, 3, 4, 4], [0, 4, 0, 4], [0, 5, 3, 4]],
+    drums: [(i: number, bar: number, t: number) => {
+      const clave = bar % 2 === 0 ? [0, 6, 12] : [4, 8];
+      if (clave.includes(i)) rim(t, 0.2);
+      if (i === 6 || i === 7 || i === 14 || i === 15) conga(t, i % 2 === 0);
+      if (i % 4 === 0) cowbell(t, 0.04);
+      if (i === 0 || i === 8) kick(t, 0.5);
+      shaker(t, 0.03);
+    }],
+    bass: (i: number, c: Ctx, t: number) => { if (i === 6) tone({ f: hz(c.root - 24), d: 0.3, v: 0.3, t }); if (i === 12) tone({ f: hz(c.next - 24), d: 0.3, v: 0.3, t }); }, // tumbao
+    comp: (i: number, c: Ctx, t: number) => { if (i % 2 === 1) piano([c.ch[(i >> 1) % 3] + 12], t, 0.15, 0.05); }, // montuno
+    lead: (m: number, t: number, d: number) => horn(m, t, d, 0.055),
+    density: 0.45,
+  },
+  reggaeton: {
+    bpm: [90, 96], scales: [MINOR], roots: [52, 57], progs: [[0, 5, 6, 4], [0, 3, 5, 4], [0, 6, 5, 6]],
+    drums: [(i: number, bar: number, t: number) => { if (i % 4 === 0) kick(t, 0.9); if ([3, 6, 11, 14].includes(i)) { snare(t, 0.3); rim(t, 0.12); } if (i % 2 === 0) hat(t, 0.05); }], // dembow
+    bass: (i: number, c: Ctx, t: number) => { if (i === 0 || i === 8) k808(t, c.root - 24, 0.5, 0.5); },
+    comp: (i: number, c: Ctx, t: number) => { if (i === 0 || i === 6 || i === 10) chord(c.ch.map((m) => m + 12), { type: 'triangle', d: 0.25, v: 0.035, t }); },
+    lead: (m: number, t: number, d: number) => tone({ f: hz(m), type: 'square', d, v: 0.035, lp: 2200, t }),
+    density: 0.45,
+  },
+  gospel: {
+    bpm: [70, 78], swing: 0.33, scales: [MAJOR], roots: [51, 56], sevenths: true, progs: [[0, 3, 0, 4], [3, 2, 1, 4], [0, 5, 1, 4]],
+    drums: [(i: number, bar: number, t: number) => { if (i === 0 || i === 10) kick(t, 0.8); if (i === 4 || i === 12) { snare(t, 0.3); clap(t, 0.25); } if (i % 2 === 0) hat(t, 0.04); }],
+    bass: (i: number, c: Ctx, t: number) => { if (i === 0 || i === 10) tone({ f: hz(c.root - 24), d: 0.6, v: 0.3, t }); },
+    comp: (i: number, c: Ctx, t: number, step: number) => { if (i === 0) organ(c.ch, t, step * 15, 0.022); if (i === 6 || i === 14) piano(c.ch.map((m) => m + 12), t, 0.3, 0.03); },
+    lead: (m: number, t: number, d: number) => piano([m], t, Math.max(d, 0.3), 0.08),
+    density: 0.35,
+  },
+  soul: { // Motown
+    bpm: [104, 112], scales: [MAJOR], roots: [52, 57], sevenths: true, progs: [[0, 5, 1, 4], [0, 3, 4, 3], [0, 5, 3, 4]],
+    drums: [(i: number, bar: number, t: number) => { if (i === 0 || i === 8 || i === 10) kick(t, 0.8); if (i % 4 === 0) snare(t, i === 4 || i === 12 ? 0.35 : 0.1); if (i === 4 || i === 12) tamb(t); if (i % 2 === 0) hat(t, 0.04); }],
+    bass: (i: number, c: Ctx, t: number) => { const b: Record<number, number> = { 0: 0, 3: 7, 4: 12, 8: 0, 10: 4, 12: 7, 14: 9 }; if (i in b) tone({ f: hz(c.root - 24 + b[i]), type: 'triangle', d: 0.2, v: 0.3, t }); },
+    comp: (i: number, c: Ctx, t: number) => { if (i === 4 || i === 12) organ(c.ch, t, 0.25, 0.02); },
+    lead: (m: number, t: number, d: number) => horn(m, t, d, 0.055),
+    density: 0.45,
+  },
+} as Record<string, Style>);
+
+// Gospel = "Amazing Grace" (the old hymn tune "New Britain", from the 1800s: free to use).
+// 3 beats per bar (12 steps), key of G: church organ, piano oom-pah-pah, soft beat.
+const G4 = 67, D4 = 62, E4 = 64, A4 = 69, B4 = 71, D5 = 74;
+const GRACE: [number, number][][] = [ // [note, beats] per bar; bar 0 = the last bar + the pickup "A-"
+  [[G4, 2], [D4, 1]],
+  [[G4, 2], [B4, 0.5], [G4, 0.5]], // maz-ing
+  [[B4, 2], [A4, 1]], // grace, how
+  [[G4, 2], [E4, 1]], // sweet the
+  [[D4, 2], [D4, 1]], // sound, that
+  [[G4, 2], [B4, 0.5], [G4, 0.5]], // saved a
+  [[B4, 2], [A4, 1]], // wretch like
+  [[D5, 3]], // me
+  [[D5, 2], [B4, 1]], // I
+  [[D5, 1.5], [B4, 0.5], [D5, 1]], // once was
+  [[B4, 2], [A4, 1]], // lost, but
+  [[G4, 2], [E4, 1]], // now am
+  [[D4, 1.5], [E4, 0.5], [D4, 1]], // found, was
+  [[G4, 2], [B4, 0.5], [G4, 0.5]], // blind but
+  [[B4, 2], [A4, 1]], // now I
+  [[G4, 3]], // see
+];
+// chords: G G7 C G | G Em D D7 | G G7 C G | Em D G G  (bar 0 = the last G)
+const GRACE_CHORDS = [[55, 59, 62], [55, 59, 62], [55, 59, 62, 65], [48, 52, 55], [55, 59, 62], [55, 59, 62], [52, 55, 59], [50, 54, 57], [50, 54, 57, 60],
+  [55, 59, 62], [55, 59, 62, 65], [48, 52, 55], [55, 59, 62], [52, 55, 59], [50, 54, 57], [55, 59, 62]];
+const graceNotes = GRACE.map((bar) => {
+  const at = new Map<number, [number, number]>();
+  let pos = 0;
+  for (const [m, beats] of bar) { at.set(pos, [m, beats]); pos += beats * 4; }
+  return at;
+});
+BEATS.genre_gospel = {
+  bpm: 76,
+  steps: 12,
+  step(i, bar, t, step) {
+    const b = bar % 16;
+    const ch = GRACE_CHORDS[b];
+    if (i === 0) {
+      organ(ch, t, step * 12, 0.02);
+      tone({ f: hz(ch[0] - 12), d: step * 4, v: 0.28, t }); // bass
+      kick(t, 0.55);
+    }
+    if (i === 4 || i === 8) { piano(ch, t, 0.35, 0.03); hat(t, 0.03); }
+    if (i === 8) clap(t, 0.12);
+    const note = graceNotes[b].get(i);
+    if (note) {
+      const d = note[1] * 4 * step;
+      piano([note[0] + 12], t, Math.max(d, 0.4), 0.09); // the tune on piano...
+      organ([note[0] + 12], t, d * 0.95, 0.012); // ...with soft organ under it
+    }
+  },
+};
+
+// ===================== My Song World: famous free tunes =====================
+//
+// Every genre plays a well-known tune that is free to use (folk songs,
+// nursery songs, spirituals, and classical music from before 1929), on top
+// of that genre's beat and instruments. Melody: "note:beats" (G4, C#5, Bb3,
+// r = rest; no number = 1 beat), bars split by "|". Chords: one or two per bar.
+
+type Tune = { name: string; bpm: number; meter?: 3 | 4; shift?: number; melody: string; chords: string };
+
+const TUNES: Record<string, Tune> = {
+  pop: { name: 'Twinkle Twinkle Little Star', bpm: 104, melody:
+    'C5 C5 G5 G5 | A5 A5 G5:2 | F5 F5 E5 E5 | D5 D5 C5:2 | G5 G5 F5 F5 | E5 E5 D5:2 | G5 G5 F5 F5 | E5 E5 D5:2 | C5 C5 G5 G5 | A5 A5 G5:2 | F5 F5 E5 E5 | D5 D5 C5:2',
+    chords: 'C | F C | F C | G C | C F | C G | C F | C G | C | F C | F C | G C' },
+  rock: { name: 'Yankee Doodle', bpm: 132, melody:
+    'C5 C5 D5 E5 | C5 E5 D5 G4 | C5 C5 D5 E5 | C5:2 B4:2 | C5 C5 D5 E5 | F5 E5 D5 C5 | B4 G4 A4 B4 | C5:2 C5:2 | A4:1.5 B4:.5 A4 G4 | A4 B4 C5:2 | G4:1.5 A4:.5 G4 F4 | E4:2 G4:2 | A4:1.5 B4:.5 A4 G4 | A4 B4 C5 A4 | G4 C5 B4 D5 | C5:2 C5:2',
+    chords: 'C | C G | C | C G | C | F C | G | C | F | F C | C | C | F | F | G | C' },
+  'hip-hop': { name: 'Für Elise', bpm: 88, melody:
+    'E5:.5 D#5:.5 E5:.5 D#5:.5 E5:.5 B4:.5 D5:.5 C5:.5 | A4:1.5 C4:.5 E4:.5 A4:.5 B4:1 | E4:.5 G#4:.5 B4:.5 C5:1.5 r:1 | E5:.5 D#5:.5 E5:.5 D#5:.5 E5:.5 B4:.5 D5:.5 C5:.5 | A4:1.5 C4:.5 E4:.5 A4:.5 B4:1 | E4:.5 C5:.5 B4:.5 A4:1.5 r:1',
+    chords: 'E | Am | E Am | E | Am | E Am' },
+  rap: { name: 'Eine kleine Nachtmusik', bpm: 140, melody:
+    'G4:1 r:.5 D4:.5 G4:1 r:.5 D4:.5 | G4:.5 D4:.5 G4:.5 B4:.5 D5:2 | C5:1 r:.5 A4:.5 C5:1 r:.5 A4:.5 | C5:.5 A4:.5 F#4:.5 A4:.5 D4:2',
+    chords: 'G | G | D | D' },
+  'r&b': { name: 'Greensleeves', bpm: 84, meter: 3, melody:
+    'C5:2 D5:1 | E5:1.5 F5:.5 E5:1 | D5:2 B4:1 | G4:1.5 A4:.5 B4:1 | C5:2 A4:1 | A4:1.5 G#4:.5 A4:1 | B4:2 G#4:1 | E4:2 A4:1 | C5:2 D5:1 | E5:1.5 F5:.5 E5:1 | D5:2 B4:1 | G4:1.5 A4:.5 B4:1 | C5:1.5 B4:.5 A4:1 | G#4:1.5 F#4:.5 G#4:1 | A4:3 | A4:2 A4:1',
+    chords: 'Am | C | G | Em | Am | Am | E | E | Am | C | G | Em | Am | E | Am | Am' },
+  country: { name: 'Oh! Susanna', bpm: 116, shift: 12, melody:
+    'E4:.5 G4:.5 G4:.5 A4:.5 G4:.5 E4:.5 C4:.5 D4:.5 | E4:.5 E4:.5 D4:.5 C4:.5 D4:1 C4:.5 D4:.5 | E4:.5 G4:.5 G4:.5 A4:.5 G4:.5 E4:.5 C4:.5 D4:.5 | E4:.5 E4:.5 D4:.5 D4:.5 C4:2 | F4:1 F4:1 A4:1.5 A4:.5 | G4:1 G4:.5 E4:.5 C4:1 D4:1 | E4:2 r:1 C4:.5 D4:.5 | E4:.5 G4:.5 G4:.5 A4:.5 G4:.5 E4:.5 C4:.5 D4:.5 | E4:.5 E4:.5 D4:.5 D4:.5 C4:1 C4:.5 D4:.5',
+    chords: 'C | C G | C | G C | F | C G | C | C | G C' },
+  jazz: { name: 'Take Me Out to the Ball Game', bpm: 150, meter: 3, melody:
+    'C5:2 C6:1 | A5:1 G5:1 E5:1 | G5:3 | D5:3 | C5:2 C6:1 | A5:1 G5:1 E5:1 | G5:3 | G5:2 r:1 | A5:1 G#5:1 A5:1 | E5:1 F5:1 G5:1 | A5:2 F5:1 | D5:3 | A5:2 A5:1 | A5:1 B5:1 C6:1 | D6:1 B5:1 A5:1 | G5:1 E5:1 D5:1',
+    chords: 'C | C | G | G | C | C | G | G | A7 | Dm | A7 | Dm | D7 | D7 | G | G7' },
+  blues: { name: 'When the Saints Go Marching In', bpm: 92, shift: 12, melody:
+    'r C4 E4 F4 | G4:4 | r C4 E4 F4 | G4:4 | r C4 E4 F4 | G4:2 E4:2 | C4:2 E4:2 | D4:4 | r E4 E4 D4 | C4:3 C4 | E4:2 G4 G4 | F4:4 | r E4 F4 G4 | E4:2 C4:2 | D4:4 | C4:4',
+    chords: 'C | C | C | C | C | C | C | G7 | C | C7 | F | F | C | C | G7 | C' },
+  reggae: { name: 'Row, Row, Row Your Boat', bpm: 76, melody:
+    'C5 C5 C5:.75 D5:.25 E5 | E5:.75 D5:.25 E5:.75 F5:.25 G5:2 | C6:.5 C6:.25 C6:.25 G5:.5 G5:.25 G5:.25 E5:.5 E5:.25 E5:.25 C5:.5 C5:.25 C5:.25 | G5:.75 F5:.25 E5:.75 D5:.25 C5:2',
+    chords: 'C | C | C | G C' },
+  classical: { name: 'Ode to Joy', bpm: 100, shift: 12, melody:
+    'E4 E4 F4 G4 | G4 F4 E4 D4 | C4 C4 D4 E4 | E4:1.5 D4:.5 D4:2 | E4 E4 F4 G4 | G4 F4 E4 D4 | C4 C4 D4 E4 | D4:1.5 C4:.5 C4:2 | D4 D4 E4 C4 | D4 E4:.5 F4:.5 E4 C4 | D4 E4:.5 F4:.5 E4 D4 | C4 D4 G3:2 | E4 E4 F4 G4 | G4 F4 E4 D4 | C4 C4 D4 E4 | D4:1.5 C4:.5 C4:2',
+    chords: 'C | G | C | G | C | G | C | G C | G | C | G C | C G | C | G | C | G C' },
+  electronic: { name: 'Canon in D', bpm: 100, melody:
+    'F#5:2 E5:2 | D5:2 C#5:2 | B4:2 A4:2 | B4:2 C#5:2 | D5:2 C#5:2 | B4:2 A4:2 | G4:2 F#4:2 | G4:2 E4:2 | D4:.5 F#4:.5 A4:.5 G4:.5 F#4:.5 D4:.5 F#4:.5 E4:.5 | D4:.5 B3:.5 D4:.5 A4:.5 G4:.5 B4:.5 A4:.5 G4:.5 | F#4:.5 D4:.5 E4:.5 C#4:.5 D4:.5 F#4:.5 A4:.5 D5:.5 | B4:.5 G4:.5 A4:.5 F#4:.5 G4:.5 E4:.5 A4:1',
+    chords: 'D A | Bm F#m | G D | G A | D A | Bm F#m | G D | G A | D A | Bm F#m | G D | G A' },
+  edm: { name: 'Can-Can', bpm: 128, melody:
+    'C5:1 D5:.5 F5:.5 E5:.5 D5:.5 G5:1 | G5:1 G5:.5 A5:.5 E5:.5 F5:.5 D5:1 | D5:1 D5:.5 F5:.5 E5:.5 D5:.5 C5:.5 C6:.5 | B5:.5 A5:.5 G5:.5 F5:.5 E5:.5 D5:.5 C5:1 | C5:1 D5:.5 F5:.5 E5:.5 D5:.5 G5:1 | G5:1 G5:.5 A5:.5 E5:.5 F5:.5 D5:1 | D5:1 D5:.5 F5:.5 E5:.5 D5:.5 C5:.5 C6:.5 | G5:.5 E5:.5 D5:.5 E5:.5 C5:2',
+    chords: 'C | G | G C | G C | C | G | G C | G C' },
+  dance: { name: 'Turkish March', bpm: 124, melody:
+    'B4:.25 A4:.25 G#4:.25 A4:.25 C5:1 D5:.25 C5:.25 B4:.25 C5:.25 E5:1 | F5:.25 E5:.25 D#5:.25 E5:.25 B5:.25 A5:.25 G#5:.25 A5:.25 B5:.25 A5:.25 G#5:.25 A5:.25 C6:1 | A5:.5 C6:.5 B5:.5 A5:.5 G5:.5 A5:.5 B5:.5 A5:.5 | G5:.5 A5:.5 B5:.5 A5:.5 G5:.5 F#5:.5 E5:1',
+    chords: 'Am | Am | Am G | G E' },
+  disco: { name: "Beethoven's 5th", bpm: 116, melody:
+    'r:.5 G4:.5 G4:.5 G4:.5 Eb4:2 | r:.5 F4:.5 F4:.5 F4:.5 D4:2 | r:.5 G4:.5 G4:.5 G4:.5 Eb4:.5 Ab4:.5 Ab4:.5 Ab4:.5 | G4:.5 Eb5:.5 Eb5:.5 Eb5:.5 C5:2 | r:.5 G4:.5 G4:.5 G4:.5 D4:.5 Ab4:.5 Ab4:.5 Ab4:.5 | G4:.5 F5:.5 F5:.5 F5:.5 D5:2 | G5:.5 G5:.5 F5:.5 Eb5:.5 D5:.5 C5:.5 B4:.5 G4:.5 | C5:2 r:2',
+    chords: 'Cm | G | Cm Ab | Cm | G Ab | G | G | Cm' },
+  funk: { name: 'The Entertainer', bpm: 96, melody:
+    'D4:.25 D#4:.25 E4:.5 C5:.5 E4:.25 C5:.5 E4:.25 C5:1.5 | C5:.25 D5:.25 D#5:.25 E5:.25 C5:.25 D5:.25 E5:.5 B4:.25 D5:.5 C5:1.25 | D4:.25 D#4:.25 E4:.5 C5:.5 E4:.25 C5:.5 E4:.25 C5:1.5 | A4:.25 G4:.25 F#4:.25 A4:.25 C5:.25 E5:.5 D5:.25 C5:.25 A4:.25 D5:1.5 | D4:.25 D#4:.25 E4:.5 C5:.5 E4:.25 C5:.5 E4:.25 C5:1.5 | C5:.25 D5:.25 D#5:.25 E5:.25 C5:.25 D5:.25 E5:.5 B4:.25 D5:.5 C5:1.25 | C5:.25 D5:.25 E5:.25 C5:.25 D5:.25 E5:.5 C5:.25 D5:.25 C5:.25 E5:.25 C5:.25 D5:.5 E5:.25 C5:.25 | C5:2 r:2',
+    chords: 'C | C G | C | D7 G | C | C G | C G | C' },
+  soul: { name: 'Michael, Row the Boat Ashore', bpm: 108, shift: 12, melody:
+    'C4 E4 G4:1.5 E4:.5 | G4 A4 G4:2 | E4 G4 A4:2 | G4:4 | E4 G4 G4:1.5 E4:.5 | F4 E4 D4:2 | C4 D4 E4:1.5 D4:.5 | C4:4',
+    chords: 'C | C | F | C | Em | Dm | C G | C' },
+  punk: { name: 'Old MacDonald Had a Farm', bpm: 172, shift: 12, melody:
+    'G4 G4 G4 D4 | E4 E4 D4:2 | B4 B4 A4 A4 | G4:3 D4 | G4 G4 G4 D4 | E4 E4 D4:2 | B4 B4 A4 A4 | G4:4',
+    chords: 'G | C G | D | G | G | C G | D | G' },
+  metal: { name: 'William Tell Overture', bpm: 132, melody:
+    'G4:.25 G4:.25 G4:.5 G4:.25 G4:.25 G4:.5 G4:.25 G4:.25 C5:.5 D5:.5 E5:.5 | G4:.25 G4:.25 G4:.5 G4:.25 G4:.25 G4:.5 G4:.25 G4:.25 E5:.5 C5:.5 G4:.5 | G4:.25 G4:.25 G4:.5 G4:.25 G4:.25 G4:.5 G4:.25 G4:.25 C5:.5 D5:.5 E5:.5 | G4:.25 G4:.25 G4:.5 G4:.25 G4:.25 G4:.5 E5:.5 D5:.5 C5:1',
+    chords: 'C | C G | C | G C' },
+  indie: { name: 'Scarborough Fair', bpm: 100, meter: 3, melody:
+    'D4:2 D4:1 | A4:2 A4:1 | E4:1.5 F4:.5 E4:1 | D4:3 | r:1 A4:1 C5:1 | D5:2 C5:1 | A4:1 B4:1 G4:1 | A4:3 | D5:2 D5:1 | D5:2 A4:1 | A4:1 G4:1 F4:1 | E4:1 C4:2 | D4:2 A4:1 | G4:1 F4:1 E4:1 | D4:1 C4:1 E4:1 | D4:3',
+    chords: 'Dm | Dm | C | Dm | Dm | F | G | Am | Dm | Dm | F | C | Dm | C | Am | Dm' },
+  latin: { name: 'La Cucaracha', bpm: 100, melody:
+    'G4:.5 G4:.5 G4:.5 C5:1.5 E5:1 | G4:.5 G4:.5 G4:.5 C5:1.5 E5:1 | C5:.5 C5:.5 B4:.5 B4:.5 A4:.5 A4:.5 G4:1 | G4:.5 G4:.5 G4:.5 B4:1.5 D5:1 | G4:.5 G4:.5 G4:.5 B4:1.5 D5:1 | F5:.5 F5:.5 E5:.5 E5:.5 D5:.5 D5:.5 C5:1',
+    chords: 'C | C | G7 | G7 | G7 | G7 C' },
+  'k-pop': { name: 'Arirang', bpm: 96, meter: 3, shift: 12, melody:
+    'D4:1.5 E4:.5 D4:.5 E4:.5 | G4:1.5 A4:.5 G4:.5 A4:.5 | B4:.5 A4:.5 G4:.5 E4:.5 D4:.5 E4:.5 | G4:1.5 A4:.5 G4:.5 E4:.5 | D4:1.5 E4:.5 D4:.5 B3:.5 | D4:1.5 E4:.5 G4:.5 A4:.5 | B4:.5 A4:.5 G4:.5 E4:.5 D4:.5 E4:.5 | G4:3',
+    chords: 'G | C | Em | G | G | G | Em D | G' },
+  techno: { name: 'Toccata and Fugue in D minor', bpm: 120, melody:
+    'A5:.25 G5:.25 A5:2.5 r:1 | G5:.25 F5:.25 E5:.25 D5:.25 C#5:1 D5:2 | A4:.25 G4:.25 A4:2.5 r:1 | E4:.5 F4:.5 C#4:.5 D4:2.5 | C#4:.25 E4:.25 G4:.25 Bb4:.25 C#5:.25 E5:.25 G5:.25 Bb5:.25 A5:2 | D5:4',
+    chords: 'Dm | A Dm | Dm | A Dm | A | Dm' },
+  reggaeton: { name: 'Frère Jacques', bpm: 94, melody:
+    'C5 D5 E5 C5 | C5 D5 E5 C5 | E5 F5 G5:2 | E5 F5 G5:2 | G5:.5 A5:.5 G5:.5 F5:.5 E5 C5 | G5:.5 A5:.5 G5:.5 F5:.5 E5 C5 | C5 G4 C5:2 | C5 G4 C5:2',
+    chords: 'C | Am | F | G | C | Am | F G | C' },
+  dubstep: { name: 'In the Hall of the Mountain King', bpm: 140, melody:
+    'A4:.5 B4:.5 C5:.5 D5:.5 E5:.5 C5:.5 E5:1 | D#5:.5 B4:.5 D#5:1 D5:.5 Bb4:.5 D5:1 | A4:.5 B4:.5 C5:.5 D5:.5 E5:.5 C5:.5 E5:.5 A5:.5 | G5:.5 E5:.5 C5:.5 E5:.5 G5:2 | E5:.5 F#5:.5 G#5:.5 A5:.5 B5:.5 G#5:.5 B5:1 | A#5:.5 F#5:.5 A#5:1 A5:.5 F5:.5 A5:1 | E5:.5 F#5:.5 G#5:.5 A5:.5 B5:.5 G#5:.5 B5:.5 E6:.5 | D6:.5 B5:.5 G#5:.5 B5:.5 D6:2',
+    chords: 'Am | B7 Bb | Am | C | E | F#7 F | E | E7' },
+};
+
+const PC: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+function noteMidi(n: string): number {
+  const m = /^([A-G])(#|b)?(-?\d)$/.exec(n);
+  if (!m) return -1;
+  return 12 * (Number(m[3]) + 1) + PC[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0);
+}
+const QUALITY: Record<string, number[]> = { '': [0, 4, 7], m: [0, 3, 7], '7': [0, 4, 7, 10], m7: [0, 3, 7, 10], maj7: [0, 4, 7, 11], dim: [0, 3, 6] };
+function chordNotes(name: string): number[] {
+  const m = /^([A-G])(#|b)?(maj7|m7|m|7|dim)?$/.exec(name) ?? ['', 'C', '', ''];
+  const pc = (PC[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0) + 12) % 12;
+  const root = 50 + ((pc - 2 + 12) % 12); // D3..C#4
+  return QUALITY[m[3] ?? ''].map((x) => root + x);
+}
+
+/** Read a tune: notes by step (16th notes) and chords by bar. Exported for the tests. */
+export function readTune(t: Tune) {
+  const meter = t.meter ?? 4;
+  const per = meter * 4;
+  const bars = t.melody.split('|').map((b) => b.trim().split(/\s+/).filter(Boolean));
+  const notes = new Map<number, { m: number; d: number }>();
+  const barBeats: number[] = [];
+  bars.forEach((bar, b) => {
+    let beat = 0;
+    for (const tok of bar) {
+      const [n, len] = tok.split(':');
+      const beats = len ? Number(len) : 1;
+      if (n !== 'r') notes.set(b * per + Math.round(beat * 4), { m: noteMidi(n) + (t.shift ?? 0), d: beats * 4 });
+      beat += beats;
+    }
+    barBeats.push(beat);
+  });
+  const chords = t.chords.split('|').map((b) => b.trim().split(/\s+/).map(chordNotes));
+  return { meter, per, bars: bars.length, notes, chords, barBeats };
+}
+
+/** A waltz beat for tunes in 3 (1-2-3). */
+const waltz = (i: number, bar: number, t: number) => {
+  if (i === 0) kick(t, 0.7);
+  if (i === 4 || i === 8) { hat(t, 0.06); snare(t, 0.12); }
+};
+
+/** A genre's style playing a famous tune. */
+function makeTuneSong(styleName: string, t: Tune): Beat {
+  const s = STYLES[styleName] ?? STYLES.pop;
+  const tune = readTune(t);
+  const r = rng(7);
+  return {
+    bpm: t.bpm,
+    swing: s.swing,
+    steps: tune.per,
+    step(i, bar, time, step) {
+      const b = bar % tune.bars;
+      const inBar = tune.chords[b];
+      const ch = inBar[Math.min(inBar.length - 1, Math.floor((i / tune.per) * inBar.length))];
+      const nextBar = tune.chords[(b + 1) % tune.bars];
+      const c: Ctx = { root: ch[0], next: nextBar[0][0], ch, bar, r };
+      if (tune.meter === 3) waltz(i, bar, time);
+      else s.drums[0](i, bar, time, step);
+      s.bass(i, c, time, step);
+      s.comp(i, c, time, step);
+      const note = tune.notes.get(b * tune.per + i);
+      if (note) s.lead(note.m, time, note.d * step * 0.95);
+    },
+  };
+}
+
+/** Each My Song World genre's style. */
+const GENRE_STYLE: Record<string, string> = {
+  pop: 'pop', rock: 'rock', 'hip-hop': 'hiphop', rap: 'trap', 'r&b': 'rnb', country: 'country', jazz: 'jazz',
+  blues: 'blues', reggae: 'reggae', classical: 'classical', electronic: 'electronic', edm: 'edm', dance: 'house',
+  disco: 'disco', funk: 'funk', soul: 'soul', gospel: 'gospel', punk: 'punk', metal: 'metal', indie: 'indie',
+  latin: 'latin', 'k-pop': 'kpop', techno: 'techno', reggaeton: 'reggaeton', dubstep: 'dubstep',
+};
+
+/** My Song World: every genre plays its famous tune (Gospel: Amazing Grace, above). Returns its name for playMusic. */
 export function genreBeat(genre: string): string {
   const g = genre.toLowerCase();
-  if (['rock', 'punk', 'metal', 'indie', 'country'].includes(g)) return 'pizza_rock';
-  if (['r&b', 'soul', 'gospel'].includes(g)) return 'ice_cream_disco';
-  if (['reggae', 'latin', 'reggaeton'].includes(g)) return 'fruit_reggae';
-  if (['jazz', 'blues', 'classical'].includes(g)) return 'cheese_jazz';
-  if (['hip-hop', 'rap'].includes(g)) return 'boss_pizza_rock';
-  if (g === 'dubstep') return 'boss_ice_cream_disco';
-  if (['electronic', 'edm', 'techno', 'k-pop'].includes(g)) return 'boss_grand_concert_hall';
-  return 'disco_club'; // pop, disco, dance, funk...
+  const name = `genre_${g}`;
+  if (!BEATS[name]) {
+    if (TUNES[g]) BEATS[name] = makeTuneSong(GENRE_STYLE[g] ?? 'pop', TUNES[g]);
+    else {
+      let seed = 200;
+      for (const ch of g) seed = (seed * 31 + ch.charCodeAt(0)) % 100000;
+      BEATS[name] = makeSong(GENRE_STYLE[g] ?? 'pop', seed);
+    }
+  }
+  return name;
 }
+
+/** The famous tune each genre plays (for the Music Test page). */
+export const tuneName = (genre: string) => (genre.toLowerCase() === 'gospel' ? 'Amazing Grace' : TUNES[genre.toLowerCase()]?.name ?? '');
+/** All the tunes (for the tests). */
+export const ALL_TUNES = TUNES;
 
 // ===================== music player =====================
 
@@ -641,8 +1008,9 @@ export function playMusic(name: string, wait = 0) {
       return;
     }
     while (next < cc.currentTime + 0.12) {
-      const i = n % 16;
-      const bar = Math.floor(n / 16);
+      const per = beat.steps ?? 16;
+      const i = n % per;
+      const bar = Math.floor(n / per);
       const sw = beat.swing && i % 4 === 2 ? beat.swing * step : 0;
       target = 'music';
       try {
@@ -752,14 +1120,13 @@ const SCREEN_MUSIC: Record<string, string> = {
   EndingScene: 'ending',
 };
 /** Screens on top of another one with their own song: the old song comes back when they close. */
-const OVERLAY_MUSIC: Record<string, string> = {
-  MeetBandScene: 'meet_band',
-  SnackimalsScene: 'snackimals',
-  SongWorldScene: 'song_world',
-  CharacterMakerScene: 'character_maker',
+type SaveLike = { settings?: { music?: number; sounds?: number }; songSetup?: { genre?: string } };
+const OVERLAY_MUSIC: Record<string, (save: SaveLike | undefined) => string> = {
+  MeetBandScene: () => 'meet_band',
+  SnackimalsScene: () => 'snackimals',
+  SongWorldScene: (save) => genreBeat(save?.songSetup?.genre ?? 'Pop'), // the genre he picked (changes as he taps genres)
+  CharacterMakerScene: () => 'character_maker',
 };
-
-type SaveLike = { settings?: { music?: number; sounds?: number } };
 
 /**
  * Call once after the game is made (GameCanvas). For every screen:
@@ -795,9 +1162,11 @@ function hookScenes(game: Phaser.Game) {
         const before = current;
         const wasDucked = ducked;
         duckMusic(false);
-        playMusic(OVERLAY_MUSIC[key]);
+        playMusic(OVERLAY_MUSIC[key](save));
         scene.sys.events.once('shutdown', () => {
-          if (current !== OVERLAY_MUSIC[key]) return;
+          // only when going back to the screen underneath (a new screen picks its own song)
+          const underneath = game.scene.scenes.some((s: Phaser.Scene) => s !== scene && (s.sys.isActive() || s.sys.isPaused()));
+          if (!underneath) return;
           duckMusic(wasDucked);
           if (before) playMusic(before);
           else stopMusic();
