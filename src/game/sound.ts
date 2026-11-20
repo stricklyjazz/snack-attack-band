@@ -58,9 +58,18 @@ function ac(): AudioContext | null {
   return ctx;
 }
 
+let muted = false; // the title's "Sound off" button
+
 function applyVolumes() {
-  if (musicBus) musicBus.gain.value = musicVol * (ducked ? DUCK : 1);
-  if (sfxBus) sfxBus.gain.value = sfxVol;
+  const on = muted ? 0 : 1;
+  if (musicBus) musicBus.gain.value = on * musicVol * (ducked ? DUCK : 1);
+  if (sfxBus) sfxBus.gain.value = on * sfxVol;
+}
+
+/** The title's Sound on / Sound off button: silences ALL music and sounds. */
+export function setMuted(off: boolean) {
+  muted = off;
+  applyVolumes();
 }
 
 /** Settings sliders (0 to 1). */
@@ -1120,7 +1129,7 @@ const SCREEN_MUSIC: Record<string, string> = {
   EndingScene: 'ending',
 };
 /** Screens on top of another one with their own song: the old song comes back when they close. */
-type SaveLike = { settings?: { music?: number; sounds?: number }; songSetup?: { genre?: string } };
+type SaveLike = { soundOn?: boolean; settings?: { music?: number; sounds?: number }; songSetup?: { genre?: string } };
 const OVERLAY_MUSIC: Record<string, (save: SaveLike | undefined) => string> = {
   MeetBandScene: () => 'meet_band',
   SnackimalsScene: () => 'snackimals',
@@ -1148,6 +1157,7 @@ function hookScenes(game: Phaser.Game) {
     const onCreate = () => {
       const save = scene.registry.get('save') as SaveLike | undefined;
       if (save?.settings) setVolumes(save.settings.music ?? musicVol, save.settings.sounds ?? sfxVol);
+      if (save) setMuted(save.soundOn === false);
       const key = scene.sys.settings.key;
       const data = scene as unknown as { world?: string; lesson?: { world?: string } };
       scene.input.on('gameobjectdown', () => sfx('bubble'));

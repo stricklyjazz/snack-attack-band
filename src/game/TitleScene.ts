@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { songWorldUnlocked } from './songWorld';
 import { addTestJumpMenu } from './testJump';
 import { getSave, loadSave, updateSave } from './save';
+import { setMuted } from './sound';
 
 /*
  * Snack Attack Band - Title screen
@@ -284,12 +285,14 @@ export default class TitleScene extends Phaser.Scene {
     // The choice is part of the saved game, so it's remembered next time too
     let soundOn = getSave(this).soundOn;
     this.sound.mute = !soundOn;
+    setMuted(!soundOn); // all the game's music and sounds (sound.ts)
 
     const { pill, label } = this.makePill(145, 68, soundOn ? 'Sound on' : 'Sound off');
     pill.on('pointerdown', () => {
       soundOn = !soundOn;
       updateSave(this, (s) => ({ ...s, soundOn }));
       this.sound.mute = !soundOn;
+      setMuted(!soundOn);
       label.setText(soundOn ? 'Sound on' : 'Sound off');
     });
     root.add(pill);

@@ -134,7 +134,11 @@ export default class SettingsScene extends Phaser.Scene {
       setFromPointer(p);
     });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
-      if (dragging) setFromPointer(p);
+      if (!dragging) return;
+      // hear the change while dragging (saved when he lets go)
+      const v = setFromPointer(p);
+      const st = getSave(this).settings;
+      setVolumes(key === 'music' ? v : st.music, key === 'sounds' ? v : st.sounds);
     });
     this.input.on('pointerup', (p: Phaser.Input.Pointer) => {
       if (!dragging) return;
