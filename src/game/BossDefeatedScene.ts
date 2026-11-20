@@ -494,18 +494,23 @@ export default class BossDefeatedScene extends Phaser.Scene {
     g.fillCircle(0, 0, 60);
     g.fillStyle(0x1b1030, 1);
     g.fillCircle(0, 0, 10);
-    g.lineStyle(6, 0xffffff, 0.5);
-    g.beginPath();
-    g.arc(0, 0, 160, -2.6, -1.9);
-    g.strokePath();
     rec.add(g);
     // Little music notes on the label
     const notes = this.add.text(0, -2, '♪ ♫', { fontFamily: FONT, fontSize: '40px', fontStyle: '700', color: NAVY_TEXT }).setOrigin(0.5);
     rec.add(notes);
+    // the shine stays still while the record turns (like a real shiny record)
+    const shine = this.add.graphics();
+    for (const [from, to] of [[-2.6, -1.9], [0.55, 1.25]]) {
+      shine.lineStyle(6, 0xffffff, 0.35);
+      shine.beginPath();
+      shine.arc(0, 0, 155, from, to);
+      shine.strokePath();
+    }
+    rec.add(shine);
     root.add(rec);
     rec.setScale(0);
     this.tweens.add({ targets: rec, scale: 1, duration: 600, ease: 'Back.easeOut' });
-    this.tweens.add({ targets: rec, angle: 360, duration: 4000, repeat: -1 });
+    this.tweens.add({ targets: [g, notes], angle: 360, duration: 4000, repeat: -1 });
 
     const top = this.add
       .text(960, 150, 'YOU UNLOCKED', { fontFamily: FONT, fontSize: '48px', fontStyle: '700', color: '#ffd633' })

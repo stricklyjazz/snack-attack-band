@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { setVolumes, sfx } from './sound';
 import { getSave, startOver, updateSave, type Settings } from './save';
 import { FONT, MENU_PURPLE, drawVinylMenu, makeMenuButton, makeMenuRoot } from './vinylMenu';
 
@@ -10,7 +11,7 @@ import { FONT, MENU_PURPLE, drawVinylMenu, makeMenuButton, makeMenuRoot } from '
  * Done (or Esc) closes it and wakes up / resumes that screen.
  *
  * Everything here is saved right away (it's part of the saved game):
- *   Music, Sounds   - volume sliders (they take effect once sound is added)
+ *   Music, Sounds   - volume sliders (sound.ts setVolumes, right away)
  *   Finger Guide    - on/off (takes effect once the finger guide is built)
  *   Show Keyboard   - on/off: hides the DJ keyboard in the levels
  *   Big Letters     - on/off: bigger letters in the star and bigger words
@@ -71,8 +72,18 @@ export default class SettingsScene extends Phaser.Scene {
     this.addStartOver(root);
   }
 
+  private lastPop = 0;
+
   private change(patch: Partial<Settings>) {
     updateSave(this, (s) => ({ ...s, settings: { ...s.settings, ...patch } }));
+    // the Music and Sounds sliders change the volume right away
+    const st = getSave(this).settings;
+    setVolumes(st.music, st.sounds);
+    // let him hear how loud sounds are (at most a few pops while dragging)
+    if (patch.sounds !== undefined && this.time.now - this.lastPop > 180) {
+      this.lastPop = this.time.now;
+      sfx('pop');
+    }
   }
 
   // ---------- Sliders ----------

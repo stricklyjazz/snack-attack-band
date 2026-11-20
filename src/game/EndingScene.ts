@@ -182,14 +182,34 @@ export default class EndingScene extends Phaser.Scene {
     r.fillCircle(0, 0, 78);
     r.fillStyle(0xfff3c4, 1);
     r.fillCircle(0, 0, 12);
-    r.fillStyle(0xffffff, 0.5);
-    r.slice(0, 0, 220, Phaser.Math.DegToRad(200), Phaser.Math.DegToRad(235), false);
-    r.fillPath();
     record.add(r);
+    // a star on the label, so you can see the record turning
+    const labelStar = this.add.graphics();
+    labelStar.fillStyle(GOLD, 1);
+    const pts: Phaser.Math.Vector2[] = [];
+    for (let k = 0; k < 10; k++) {
+      const rr = k % 2 === 0 ? 30 : 13;
+      const a = -Math.PI / 2 + (k * Math.PI) / 5;
+      pts.push(new Phaser.Math.Vector2(Math.cos(a) * rr, -42 + Math.sin(a) * rr));
+    }
+    labelStar.fillPoints(pts, true);
+    record.add(labelStar);
+    // the shine stays still while the record turns (like a real shiny record):
+    // two soft curved glints, top left and bottom right
+    const shine = this.add.graphics();
+    for (const [from, to] of [[200, 245], [20, 65]]) {
+      for (const [rad, w, a] of [[190, 14, 0.18], [160, 10, 0.14], [130, 6, 0.1]]) {
+        shine.lineStyle(w, 0xffffff, a);
+        shine.beginPath();
+        shine.arc(0, 0, rad, Phaser.Math.DegToRad(from), Phaser.Math.DegToRad(to));
+        shine.strokePath();
+      }
+    }
+    record.add(shine);
     layer.add(record);
     record.setScale(0.2);
     this.tweens.add({ targets: record, scale: 1, duration: 600, ease: 'Back.easeOut' });
-    this.tweens.add({ targets: record, angle: 360, duration: 6000, repeat: -1 });
+    this.tweens.add({ targets: [r, labelStar], angle: 360, duration: 6000, repeat: -1 });
 
     // Chip dabs on the left, Brain Freeze cheers on the right
     const chip = this.add.image(300, 760, poseKey('chip', 'dab')).setOrigin(0.5, 1);

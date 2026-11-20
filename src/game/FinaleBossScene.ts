@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { bossBeat, duckMusic, jingle, playMusic, sfx, stopMusic } from './sound';
 import { stageBand } from './band';
 import { bossOf, makeFinaleFight, type Boss } from './boss';
 import { pickCheer } from './cheers';
@@ -161,6 +162,8 @@ export default class FinaleBossScene extends Phaser.Scene {
   }
 
   private buildScreen() {
+    duckMusic(false);
+    playMusic(bossBeat(this.world)); // a different beat for every boss
     const W = this.scale.width;
     const H = this.scale.height;
     const bg = this.add.image(W / 2, H / 2, `stage_${this.world}`);
@@ -217,6 +220,7 @@ export default class FinaleBossScene extends Phaser.Scene {
   }
 
   private correct() {
+    sfx('pop');
     this.helpTimer?.remove();
     this.guide.pressAndHide();
     if (this.shot) this.zapShot();
@@ -354,11 +358,13 @@ export default class FinaleBossScene extends Phaser.Scene {
   }
 
   private crackIce() {
+    sfx('shatter');
     this.drawIceOnStar(true);
     this.shatter(STAR.x + 40, STAR.y - 40, 0.4);
   }
 
   private meltIce() {
+    sfx('shatter');
     this.shatter(STAR.x, STAR.y, 0.9);
     this.tweens.add({ targets: this.iceOnStar, alpha: 0, duration: 160, onComplete: () => this.iceOnStar.setVisible(false).setAlpha(1) });
   }
@@ -388,6 +394,7 @@ export default class FinaleBossScene extends Phaser.Scene {
 
   /** The next band friend sings a big music blast at Brain Freeze. */
   private blast() {
+    sfx('blast');
     const friends = this.band.length > 1 ? this.band.slice(1) : this.band;
     const p = friends[this.blastTurn++ % friends.length];
     p.busy = true;
@@ -462,6 +469,7 @@ export default class FinaleBossScene extends Phaser.Scene {
   }
 
   private villainTaunts() {
+    sfx('boop');
     if (this.villainBusy || this.time.now - this.lastTaunt < 1500) return;
     this.lastTaunt = this.time.now;
     this.villainPose('taunt', 700);
@@ -478,6 +486,7 @@ export default class FinaleBossScene extends Phaser.Scene {
     this.root.add(s);
     this.shot = s;
     this.shotTarget = target;
+    sfx('icy');
     this.setPrompt('Zap it!');
     const to = { x: target.img.x, y: target.feetY - target.h * 0.8 };
     const arc = { t: 0 };
@@ -496,6 +505,7 @@ export default class FinaleBossScene extends Phaser.Scene {
 
   /** Typed in time: a sparkle from the star zaps it out of the air. */
   private zapShot() {
+    sfx('bloop');
     const s = this.shot;
     if (!s) return;
     this.shot = undefined;
@@ -523,6 +533,7 @@ export default class FinaleBossScene extends Phaser.Scene {
 
   /** Not zapped: SPLAT! That friend says "oops" and Brain Freeze heals a tiny bit. */
   private shotLands() {
+    sfx('slide');
     const s = this.shot;
     const p = this.shotTarget;
     if (!s) return;
@@ -558,6 +569,8 @@ export default class FinaleBossScene extends Phaser.Scene {
   // ===================== Winning =====================
 
   private won() {
+    stopMusic();
+    jingle('trap_bells'); // YOU BEAT BRAIN FREEZE!
     this.finished = true;
     this.helpTimer?.remove();
     this.throwTimer?.remove();

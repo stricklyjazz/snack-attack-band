@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { bossBeat, duckMusic, jingle, playMusic, sfx, stopMusic } from './sound';
 import { bossOf, makeBossFight, type Boss, type BossFight } from './boss';
 import { pickCheer } from './cheers';
 import DJKeyboard from './DJKeyboard';
@@ -135,6 +136,8 @@ export default class PizzaBossScene extends Phaser.Scene {
   }
 
   private buildScreen() {
+    duckMusic(false);
+    playMusic(bossBeat(this.world)); // a different beat for every boss
     const W = this.scale.width;
     const H = this.scale.height;
     const bg = this.add.image(W / 2, H / 2, `stage_${this.world}`);
@@ -189,6 +192,7 @@ export default class PizzaBossScene extends Phaser.Scene {
   }
 
   private correct() {
+    sfx('pop');
     this.helpTimer?.remove();
     this.guide.pressAndHide();
     this.position++;
@@ -254,6 +258,7 @@ export default class PizzaBossScene extends Phaser.Scene {
   }
 
   private bfHit() {
+    sfx('blast');
     const left = 1 - this.position / this.fight.letters.length;
     this.setBfHealth(left);
     this.burst(BF_HIT.x, BF_HIT.y, [0xd8302a, 0xffd633, 0xffffff], 12);
@@ -278,6 +283,7 @@ export default class PizzaBossScene extends Phaser.Scene {
   }
 
   private villainTaunts() {
+    sfx('boop');
     if (this.villainBusy || this.time.now - this.lastTaunt < 1500) return;
     this.lastTaunt = this.time.now;
     this.villainPose('taunt', 700);
@@ -290,6 +296,7 @@ export default class PizzaBossScene extends Phaser.Scene {
     s.setScale(80 / s.width);
     this.root.add(s);
     this.snowball = s;
+    sfx('icy');
     this.setPrompt('Zap it!');
     // A high arc from Brain Freeze's hand to Chip's head
     const arc = { t: 0 };
@@ -310,6 +317,7 @@ export default class PizzaBossScene extends Phaser.Scene {
 
   /** Typed in time: a second pepperoni knocks the snowball out of the air. */
   private zapSnowball() {
+    sfx('bloop');
     const s = this.snowball;
     if (!s) return;
     this.snowball = undefined;
@@ -333,6 +341,7 @@ export default class PizzaBossScene extends Phaser.Scene {
 
   /** Not zapped: splat on Chip. His bar drops, but never runs out. */
   private snowballLands() {
+    sfx('slide');
     const s = this.snowball;
     if (!s) return;
     this.snowball = undefined;
@@ -360,6 +369,8 @@ export default class PizzaBossScene extends Phaser.Scene {
   // ===================== Winning =====================
 
   private won() {
+    stopMusic();
+    jingle('trap_bells'); // YOU BEAT BRAIN FREEZE!
     this.finished = true;
     this.helpTimer?.remove();
     this.snowTimer?.remove();

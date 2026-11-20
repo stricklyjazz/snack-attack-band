@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { bossBeat, duckMusic, jingle, playMusic, sfx, stopMusic } from './sound';
 import { pickCheer } from './cheers';
 import { bossHits, bossOf, makeBossFight, type Boss, type BossFight } from './boss';
 import DJKeyboard from './DJKeyboard';
@@ -152,6 +153,8 @@ export default class BossScene extends Phaser.Scene {
   }
 
   private buildScreen() {
+    duckMusic(false);
+    playMusic(bossBeat(this.world)); // a different beat for every boss
     const W = this.scale.width;
     const H = this.scale.height;
     const bg = this.add.image(W / 2, H / 2, `stage_${this.world}`);
@@ -208,6 +211,7 @@ export default class BossScene extends Phaser.Scene {
   }
 
   private correct() {
+    sfx('pop');
     this.helpTimer?.remove();
     this.guide.pressAndHide();
     this.hits++;
@@ -318,6 +322,7 @@ export default class BossScene extends Phaser.Scene {
 
   /** Wrong key: he teases (not more than once every 1.5 seconds). */
   private villainTaunts() {
+    sfx('boop');
     if (this.villainBusy || this.time.now - this.lastTaunt < 1500) return;
     this.lastTaunt = this.time.now;
     this.villainPose('taunt', 700);
@@ -326,6 +331,7 @@ export default class BossScene extends Phaser.Scene {
 
   /** A warm blast flies from the star to Brain Freeze; he flinches and loses health. */
   private meltBlast() {
+    sfx('blast');
     const colors = [0xffd633, 0xffb257, 0xff8f5a, 0xffffff];
     const toX = BOSS_FEET.x - 10;
     const toY = BOSS_FEET.y - BOSS_HEIGHT * 0.6;
@@ -355,6 +361,7 @@ export default class BossScene extends Phaser.Scene {
 
   /** He blows frost at the star and the letter freezes. */
   private frostBlast(then: () => void) {
+    sfx('icy');
     this.villainPose('taunt', 900);
     this.keyboard.setTarget(null);
     this.setPrompt('');
@@ -406,6 +413,7 @@ export default class BossScene extends Phaser.Scene {
   }
 
   private crackIce() {
+    sfx('shatter');
     const c = this.cracks;
     c.clear();
     c.lineStyle(5, 0xffffff, 1);
@@ -429,6 +437,7 @@ export default class BossScene extends Phaser.Scene {
   }
 
   private shatterIce() {
+    sfx('shatter');
     this.ice.setVisible(false);
     this.cracks.setVisible(false);
     this.flyShards(16);
@@ -457,6 +466,8 @@ export default class BossScene extends Phaser.Scene {
   // ===================== Winning =====================
 
   private won() {
+    stopMusic();
+    jingle('trap_bells'); // YOU BEAT BRAIN FREEZE!
     this.finished = true;
     this.helpTimer?.remove();
     this.guide.hide();

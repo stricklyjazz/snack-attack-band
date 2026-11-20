@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { duckMusic, genreBeat, lessonSong, playMusic, sfx } from './sound';
 import { pickCheer } from './cheers';
 import DJKeyboard from './DJKeyboard';
 import FingerGuide from './FingerGuide';
@@ -191,6 +192,9 @@ export default class LessonScene extends Phaser.Scene {
   }
 
   private buildScreen() {
+    // this lesson's own song plays quietly while he types (My Song World: the genre he picked)
+    duckMusic(true);
+    playMusic(this.custom ? genreBeat(this.custom.genre) : lessonSong(this.step.world, this.stepIndex, this.songNumber));
     const W = this.scale.width;
     const H = this.scale.height;
 
@@ -249,12 +253,14 @@ export default class LessonScene extends Phaser.Scene {
     if (typed === this.plan.letters[this.position]) {
       this.correct();
     } else {
-      // Wrong key: no sound, no penalty. With Finger Guide on, show which finger to use.
+      // Wrong key: a soft boop, no penalty. With Finger Guide on, show which finger to use.
+      sfx('boop');
       this.offerHelp();
     }
   }
 
   private correct() {
+    sfx(this.plan.letters[this.position] === SPACE ? 'whoosh' : 'pop');
     this.helpTimer?.remove();
     this.guide.pressAndHide();
     this.changing = true;
@@ -307,6 +313,7 @@ export default class LessonScene extends Phaser.Scene {
   }
 
   private songDone() {
+    sfx('chime');
     this.finished = true;
     this.helpTimer?.remove();
     this.guide.hide();

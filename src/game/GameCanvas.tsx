@@ -25,6 +25,7 @@ import CheeseBossScene from './CheeseBossScene'
 import FinaleBossScene from './FinaleBossScene'
 import BrainFreezeJoinScene from './BrainFreezeJoinScene'
 import EndingScene from './EndingScene'
+import { attachSounds } from './sound'
 
 export function GameCanvas() {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -45,6 +46,9 @@ export function GameCanvas() {
         autoCenter: Scale.CENTER_BOTH,
       },
     })
+
+    // music for menus, button and screen sounds, volumes from Settings (see sound.ts)
+    attachSounds(game)
 
     return () => {
       game.destroy(true)

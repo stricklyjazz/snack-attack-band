@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { sfx } from './sound';
 import { COURSE, SONGS_PER_STEP, lessonByNumber, stepKeys, type Step } from './newKeys';
 import { bossOf } from './boss';
 import { newlyEarned } from './snackimals';
@@ -233,6 +234,9 @@ export default class SongCompleteScene extends Phaser.Scene {
         delay: 500 + i * 350,
         duration: 500,
         ease: 'Back.easeOut',
+        onStart: () => {
+          if (earned) sfx('twinkle'); // a twinkle for each star earned
+        },
         onComplete: () => {
           if (earned) this.addTwinkles(root, s.x, s.y, s.size);
         },
